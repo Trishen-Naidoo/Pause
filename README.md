@@ -15,13 +15,6 @@ PAUSE is a web app built for the **Sarvam Year-End Hackathon** (Dec 25–30) und
 
 ## Architecture & Fallback Notes
 
-- **Primary:** Sarvam AI API (server-side / backend proxy recommended).
-- **Fallback:** Gemini API — verify in your submission notes that fallback usage complies with hackathon rules and document exact trigger conditions (e.g., HTTP 429/5xx or timeout).
+- **Primary:** Sarvam AI API (server-side / backend proxy recommended),
 - **Security Check:** Keep all API keys and OAuth secrets out of client bundles and git history.
 
-## Local Setup
-
-1. Clone the repository:
-   ```bash
-   git clone [https://github.com/Trishen-Naidoo/Pause.git](https://github.com/Trishen-Naidoo/Pause.git)
-   cd Pause
