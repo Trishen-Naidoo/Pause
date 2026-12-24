@@ -7,5 +7,5 @@ PAUSE is a simple web app built for Resolution 03 · Save More Money to help stu
 
 - **Live App:** https://p4uses.ai.studio/
 - **GitHub:** https://github.com/Trishen-Naidoo/Pause.git
-- **Demo Video:** [paste your 2-min video link here]
-- **Team:** Trishen Naidoo [add teammate names if applicable]
+- **Demo Video:** 
+- **Team:** Aman, Nikhil, Suyash, Trishen
