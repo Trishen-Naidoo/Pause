@@ -1,20 +1,11 @@
 # PAUSE — AI-Powered Personal Finance & Smarter Spending
 
-PAUSE is a web app built for the **Sarvam Year-End Hackathon** (Dec 25–30) under the "save money / spend smarter" resolution track. Instead of passive expense tracking, it introduces intentional friction before impulse purchases, highlights trade-offs against savings goals, and includes Google sign-in.
+**Track:** Resolution 03 · Save More Money  
+**Event:** Sarvam Year-End Hackathon (Dec 25–30)
+
+PAUSE is a simple web app built for Resolution 03 · Save More Money to help students and young adults stop impulse buying. Instead of just tracking money after it is spent, it asks users to pause before a purchase and shows how it affects their savings goals. It uses Sarvam AI to give smart spending advice and nudges, with a Gemini API backup so the app keeps working smoothly if the main API is down.
 
 - **Live App:** https://p4uses.ai.studio/
-- **Repository:** https://github.com/Trishen-Naidoo/Pause.git
-- **Event:** Sarvam Year-End Hackathon (hosted on Sarvam AI Discord; final submission link per organizer announcements)
-
-## Key Features
-
-- **Google Authentication:** Account creation and sign-in via Google.
-- **Purchase Pause & Trade-Off Framing:** Cooldowns and savings-impact context for discretionary / impulse spend candidates.
-- **Spend & Savings Tracking:** Separates recurring bills from optional purchases and tracks retained/paused amounts.
-- **Resilient AI Pipeline:** Primary integration with **Sarvam AI**, with a **Gemini API fallback** if the primary service is unavailable.
-
-## Architecture & Fallback Notes
-
-- **Primary:** Sarvam AI API (server-side / backend proxy recommended),
-- **Security Check:** Keep all API keys and OAuth secrets out of client bundles and git history.
-
+- **GitHub:** https://github.com/Trishen-Naidoo/Pause.git
+- **Demo Video:** [paste your 2-min video link here]
+- **Team:** Trishen Naidoo [add teammate names if applicable]
