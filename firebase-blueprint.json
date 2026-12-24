@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "A user's private PAUSE budget settings, currency, and streak summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currency": { "type": "string", "enum": ["MUR", "USD", "EUR", "GBP", "INR", "ZAR"] },
+        "isDemoMode": { "type": "boolean" },
+        "startingBalance": { "type": "number" },
+        "startingSavings": { "type": "number" },
+        "monthlyIncome": { "type": "number" },
+        "savingsPct": { "type": "number" },
+        "essentialsPct": { "type": "number" },
+        "personalPct": { "type": "number" },
+        "emergencyPct": { "type": "number" },
+        "allowanceRollover": { "type": "string", "enum": ["carry_forward", "sweep_to_savings"] },
+        "sweptToSavings": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "lastCheckInDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "skippedSavingsTotal": { "type": "number" },
+        "skippedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "currency",
+        "isDemoMode",
+        "startingBalance",
+        "startingSavings",
+        "monthlyIncome",
+        "savingsPct",
+        "essentialsPct",
+        "personalPct",
+        "emergencyPct",
+        "allowanceRollover",
+        "sweptToSavings",
+        "streakDays",
+        "lastCheckInDate",
+        "skippedSavingsTotal",
+        "skippedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A private income or expense record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Bank transfer", "Card"] },
+        "debitAccount": { "type": "string", "enum": ["personal", "savings", "emergency"] },
+        "skipAllocation": { "type": "boolean" },
+        "targetAccount": { "type": "string", "enum": ["personal", "savings", "emergency"] },
+        "customSavingsPct": { "type": "number" },
+        "customPersonalPct": { "type": "number" },
+        "customEmergencyPct": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "category", "amount", "description", "date", "paymentMethod", "createdAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "A private savings target.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "targetDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "enum": ["Tech", "Emergency", "Education", "Travel", "Lifestyle"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "targetAmount", "currentAmount", "targetDate", "category", "createdAt"]
+    },
+    "SubscriptionItem": {
+      "title": "SubscriptionItem",
+      "description": "A private recurring subscription record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "monthlyCost": { "type": "number" },
+        "renewalDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "usageRating": { "type": "string", "enum": ["frequent", "occasional", "rarely"] },
+        "notes": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "monthlyCost", "renewalDate", "category", "active", "usageRating", "createdAt"]
+    },
+    "WaitingItem": {
+      "title": "WaitingItem",
+      "description": "A purchase placed on a private 24-hour cooling-off reminder.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "price": { "type": "number" },
+        "essential": { "type": "boolean" },
+        "verdict": { "type": "string", "enum": ["affordable", "wait", "not_recommended"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "unlockAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "item", "price", "essential", "verdict", "reason", "unlockAt", "createdAt"]
+    },
+    "CoachChat": {
+      "title": "CoachChat",
+      "description": "A private saved AI Financial Coach conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "messagesJson": { "type": "string", "minLength": 2, "maxLength": 45000 },
+        "updatedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "messagesJson", "updatedAtMs", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private PAUSE settings, budget percentages, and streak counters owned by userId."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Private income and expense transactions owned by userId."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Private savings goals owned by userId."
+    },
+    "/users/{userId}/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SubscriptionItem" },
+      "description": "Private recurring subscriptions owned by userId."
+    },
+    "/users/{userId}/waiting/{itemId}": {
+      "schema": { "$ref": "#/entities/WaitingItem" },
+      "description": "Private 24-hour cooling-off purchase queue owned by userId."
+    },
+    "/users/{userId}/coachChats/{chatId}": {
+      "schema": { "$ref": "#/entities/CoachChat" },
+      "description": "Private AI Financial Coach conversation threads owned by userId."
+    }
+  }
+}

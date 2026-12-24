@@ -1,0 +1,6 @@
+{
+  "name": "Pause",
+  "description": "A calm, mobile-friendly mindful spending app that shows what you can safely spend today and helps you pause before buying.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

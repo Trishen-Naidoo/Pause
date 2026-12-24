@@ -1,0 +1,213 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isNumRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'currency', 'isDemoMode', 'startingBalance', 'startingSavings', 'monthlyIncome',
+          'savingsPct', 'essentialsPct', 'personalPct', 'emergencyPct',
+          'allowanceRollover', 'sweptToSavings', 'streakDays',
+          'lastCheckInDate', 'skippedSavingsTotal', 'skippedCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'currency', 'isDemoMode', 'startingBalance', 'startingSavings', 'monthlyIncome',
+          'savingsPct', 'essentialsPct', 'personalPct', 'emergencyPct',
+          'allowanceRollover', 'sweptToSavings', 'streakDays',
+          'lastCheckInDate', 'skippedSavingsTotal', 'skippedCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.currency is string && data.currency in ['MUR', 'USD', 'EUR', 'GBP', 'INR', 'ZAR']
+        && data.isDemoMode is bool
+        && isNumRange(data.startingBalance, 0, 100000000)
+        && isNumRange(data.startingSavings, 0, 100000000)
+        && isNumRange(data.monthlyIncome, 0, 100000000)
+        && isNumRange(data.savingsPct, 0, 100)
+        && isNumRange(data.essentialsPct, 0, 100)
+        && isNumRange(data.personalPct, 0, 100)
+        && isNumRange(data.emergencyPct, 0, 100)
+        && data.allowanceRollover is string && data.allowanceRollover in ['carry_forward', 'sweep_to_savings']
+        && isNumRange(data.sweptToSavings, 0, 100000000)
+        && isNumRange(data.streakDays, 0, 10000)
+        && isValidDateString(data.lastCheckInDate)
+        && isNumRange(data.skippedSavingsTotal, 0, 100000000)
+        && isNumRange(data.skippedCount, 0, 100000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll(['ownerId', 'type', 'category', 'amount', 'description', 'date', 'paymentMethod', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'category', 'amount', 'description', 'date', 'paymentMethod', 'debitAccount', 'skipAllocation', 'targetAccount', 'customSavingsPct', 'customPersonalPct', 'customEmergencyPct', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.type is string && data.type in ['income', 'expense']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && isNumRange(data.amount, 0.01, 100000000)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && isValidDateString(data.date)
+        && data.paymentMethod is string && data.paymentMethod in ['Cash', 'Bank transfer', 'Card']
+        && (!('debitAccount' in data) || (data.debitAccount is string && data.debitAccount in ['personal', 'savings', 'emergency']))
+        && (!('skipAllocation' in data) || data.skipAllocation is bool)
+        && (!('targetAccount' in data) || (data.targetAccount is string && data.targetAccount in ['personal', 'savings', 'emergency']))
+        && (!('customSavingsPct' in data) || isNumRange(data.customSavingsPct, 0, 100))
+        && (!('customPersonalPct' in data) || isNumRange(data.customPersonalPct, 0, 100))
+        && (!('customEmergencyPct' in data) || isNumRange(data.customEmergencyPct, 0, 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'targetAmount', 'currentAmount', 'targetDate', 'category', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'targetAmount', 'currentAmount', 'targetDate', 'category', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isNumRange(data.targetAmount, 1, 100000000)
+        && isNumRange(data.currentAmount, 0, 100000000)
+        && isValidDateString(data.targetDate)
+        && data.category is string && data.category in ['Tech', 'Emergency', 'Education', 'Travel', 'Lifestyle']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'monthlyCost', 'renewalDate', 'category', 'active', 'usageRating', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'monthlyCost', 'renewalDate', 'category', 'active', 'usageRating', 'notes', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isNumRange(data.monthlyCost, 0.01, 10000000)
+        && isValidDateString(data.renewalDate)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.active is bool
+        && data.usageRating is string && data.usageRating in ['frequent', 'occasional', 'rarely']
+        && data.notes is string && data.notes.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWaitingItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'item', 'price', 'essential', 'verdict', 'reason', 'unlockAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'item', 'price', 'essential', 'verdict', 'reason', 'unlockAt', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.item is string && data.item.size() >= 1 && data.item.size() <= 140
+        && isNumRange(data.price, 0.01, 100000000)
+        && data.essential is bool
+        && data.verdict is string && data.verdict in ['affordable', 'wait', 'not_recommended']
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 320
+        && isNumRange(data.unlockAt, 1, 4102444800000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoachChat(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'messagesJson', 'updatedAtMs', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'messagesJson', 'updatedAtMs', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.messagesJson is string && data.messagesJson.size() >= 2 && data.messagesJson.size() <= 45000
+        && isNumRange(data.updatedAtMs, 1, 4102444800000)
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currency', 'isDemoMode', 'startingBalance', 'startingSavings', 'monthlyIncome',
+            'savingsPct', 'essentialsPct', 'personalPct', 'emergencyPct',
+            'allowanceRollover', 'sweptToSavings', 'streakDays',
+            'lastCheckInDate', 'skippedSavingsTotal', 'skippedCount',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /transactions/{txId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(txId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(txId) && isValidTransaction(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(txId) && isValidTransaction(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'amount', 'description', 'date', 'paymentMethod', 'debitAccount', 'skipAllocation', 'targetAccount', 'customSavingsPct', 'customPersonalPct', 'customEmergencyPct']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(txId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /goals/{goalId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidGoal(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId) && isValidGoal(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'currentAmount', 'targetDate', 'category']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /subscriptions/{subId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && isValidSubscription(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && isValidSubscription(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'monthlyCost', 'renewalDate', 'category', 'active', 'usageRating', 'notes']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /waiting/{itemId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(itemId) && isValidWaitingItem(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /coachChats/{chatId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chatId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidCoachChat(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidCoachChat(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messagesJson', 'updatedAtMs']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chatId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
