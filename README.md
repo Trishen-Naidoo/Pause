@@ -7,5 +7,21 @@ PAUSE is a simple web app built for Resolution 03 · Save More Money to help stu
 
 - **Live App:** https://p4uses.ai.studio/
 - **GitHub:** https://github.com/Trishen-Naidoo/Pause.git
-- **Demo Video:** 
+- **Demo Video:**
 - **Team:** Aman, Nikhil, Suyash, Trishen
+
+## How It Works
+
+1. **Sign In & Setup:** Sign in with Google and enter your starting balances (savings, spending account, and allowance), monthly income, and income split percentages (for example, 75% savings, 20% personal spending, and 5% emergency fund). It is completely free to use.
+2. **Home Dashboard:** View your savings, personal spending, and emergency fund balances, daily spending allowance, financial insights, and a savings/spending streak.
+3. **Ledger (Income & Expenses):** Log transactions with date, description, category, and payment method.
+   - **Income:** Use your saved auto-breakdown, send 100% to one bucket (savings, personal spending, or emergency fund), or enter a custom split.
+   - **Expenses:** Choose which account (savings, personal spending, or emergency fund) to debit from.
+   - **AI Coach shortcut:** Both income and expense views include a quick button to open the AI Coach.
+4. **AI Coach:** A chatbot with text-to-speech and speech-to-text (voice-to-text) for hands-free money advice.
+5. **Check Before You Buy:** Enter an item and price (like speakers) to get a purchase check, reflective questions, and a 24-hour cooler list to prevent impulse buys.
+6. **More Tab:**
+   - **Budget Planner:** Review starting balances, breakdown settings, charts, and add extra income sources.
+   - **Savings Goals:** Set targets (such as saving for speakers) and track streaks.
+   - **Subscriptions:** Track recurring monthly plans like Netflix and Spotify.
+7. **Settings:** Manage your account (sign in/out), switch between light and dark mode, change currency, export transactions as CSV, or clear all data to reset the app.
