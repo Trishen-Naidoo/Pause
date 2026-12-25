@@ -9,6 +9,8 @@ PAUSE is a simple web app built for Resolution 03 · Save More Money to help stu
 - **GitHub:** https://github.com/Trishen-Naidoo/Pause.git
 - **Demo Video:**
 - **Team:** Aman, Nikhil, Suyash, Trishen
+- Model: sarvam-105b (with SARVAM_API_KEY authentication via SarvamAIClient)
+
 
 ## How It Works
 
