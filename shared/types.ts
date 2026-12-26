@@ -166,7 +166,7 @@ export interface BeforeYouBuyResult {
   remainingPersonalAfter: number;
   remainingBalanceAfter: number;
   impactNote: string;
-  source: 'sarvam' | 'local';
+  source: 'sarvam' | 'gemini' | 'local';
 }
 
 export interface WaitingItem {
@@ -257,17 +257,16 @@ export interface FinancialSnapshotPayload {
     date: string;
     type: TransactionType;
     category: string;
-    description: string;
     amount: number;
   }[];
   goals: {
-    name: string;
+    category: string;
     currentAmount: number;
     targetAmount: number;
     targetDate: string;
   }[];
   subscriptions: {
-    name: string;
+    category: string;
     monthlyCost: number;
     active: boolean;
     usageRating: string;

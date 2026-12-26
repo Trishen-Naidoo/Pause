@@ -14,8 +14,9 @@ import type {
   CurrencyCode,
   FinancialSnapshotPayload,
   WaitingItem,
-} from '../types.ts';
-import { formatCountdown, formatMoney } from '../utils/finance.ts';
+} from '../../shared/types.ts';
+import { postApi } from '../utils/api.ts';
+import { formatCountdown, formatMoney } from '../../shared/finance.ts';
 
 interface BeforeYouBuyViewProps {
   snapshot: FinancialSnapshotPayload;
@@ -55,21 +56,13 @@ export function BeforeYouBuyView({
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch('/api/before-you-buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          snapshot,
-          item: targetItem,
-          price: targetPrice,
-          essential: targetEssential,
-        }),
+      // The item name stays on the device; only the price and essential flag are sent.
+      const data = await postApi<Omit<BeforeYouBuyResult, 'item'>>('/api/before-you-buy', {
+        snapshot,
+        price: targetPrice,
+        essential: targetEssential,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(typeof data?.error === 'string' ? data.error : 'Could not evaluate this purchase.');
-      }
-      setResult(data as BeforeYouBuyResult);
+      setResult({ ...data, item: targetItem });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to evaluate purchase right now.');
     } finally {
@@ -285,7 +278,7 @@ export function BeforeYouBuyView({
                 type="button"
                 onClick={() =>
                   onAskCoach(
-                    `I want to buy ${result.item} worth ${formatMoney(result.price, currency)}. It is ${result.essential ? 'essential' : 'non-essential'}. Can you build me a realistic savings plan that protects my existing goals and monthly budget?`
+                    `I want to buy something worth ${formatMoney(result.price, currency)}. It is ${result.essential ? 'essential' : 'non-essential'}. Can you build me a realistic savings plan that protects my existing goals and monthly budget?`
                   )
                 }
                 className="w-full min-h-[42px] px-4 rounded-xl bg-surface/80 hover:bg-surface border border-line text-sm font-medium text-ink inline-flex items-center justify-center gap-2 cursor-pointer"

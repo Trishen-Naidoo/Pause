@@ -1,5 +1,5 @@
-import type { PauseState } from '../types.ts';
-import { createEmptyState } from './demoData.ts';
+import type { PauseState } from '../../shared/types.ts';
+import { createEmptyState } from '../../shared/emptyState.ts';
 
 const STATE_KEY = 'pause_fintech_state_v2';
 

@@ -28,14 +28,15 @@ import type {
   FinancialSnapshotPayload,
   PauseState,
   SectionId,
-} from '../types.ts';
+} from '../../shared/types.ts';
+import { postApi } from '../utils/api.ts';
 import {
   computeGoalSchedule,
   formatMoney,
   formatShortDate,
   getEffectiveSplitPcts,
   type ComputedFinances,
-} from '../utils/finance.ts';
+} from '../../shared/finance.ts';
 
 interface DashboardViewProps {
   state: PauseState;
@@ -80,16 +81,8 @@ export function DashboardView({
     setInsightsLoading(true);
     setInsightsError(null);
     try {
-      const res = await fetch('/api/insights', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ snapshot }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(typeof data?.error === 'string' ? data.error : 'Could not load AI insights.');
-      }
-      const list = Array.isArray(data.insights) ? (data.insights as AIInsight[]) : [];
+      const data = await postApi<{ insights?: AIInsight[] }>('/api/insights', { snapshot });
+      const list = Array.isArray(data.insights) ? data.insights : [];
       setInsights(list);
       onSaveInsights(list);
     } catch (err) {
@@ -446,7 +439,7 @@ export function DashboardView({
             ) : insights.length === 0 ? (
               <div className="py-6 text-center space-y-3">
                 <p className="text-sm text-ink-secondary">
-                  Tap refresh to analyse your income, expenses, and goals with Sarvam AI.
+                  Tap refresh to analyse your income, expenses, and goals with AI.
                 </p>
                 <button
                   type="button"
@@ -457,6 +450,8 @@ export function DashboardView({
                 </button>
               </div>
             ) : (
+              <>
+              {insightsError && <p role="alert" className="mb-3 text-sm text-crimson-text">{insightsError}</p>}
               <ul className="divide-y divide-line">
                 {insights.map((ins, idx) => (
                   <li key={idx} className="py-3 first:pt-0 last:pb-0">
@@ -483,6 +478,7 @@ export function DashboardView({
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </div>
 

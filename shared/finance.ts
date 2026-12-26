@@ -9,7 +9,7 @@ import {
   type SubscriptionItem,
   type Transaction,
   type Verdict,
-} from '../types.ts';
+} from './types.ts';
 
 export interface AllocationSplit {
   savings: number;
@@ -218,8 +218,14 @@ export function computeFinances(state: PauseState): ComputedFinances {
   const sourcesSum = state.budget.incomeSources.reduce((s, src) => s + Math.max(0, src.amount), 0);
   const plannedIncome = Math.max(0, state.budget.monthlyIncome > 0 ? state.budget.monthlyIncome : sourcesSum);
 
-  // Total cash received for the month = fixed monthly income + income transactions logged this month
-  const monthlyIncome = plannedIncome + txMonthlyIncome;
+  // Salary that has arrived replaces the planned amount, so it is not counted twice
+  const salaryReceived = monthTransactions
+    .filter((tx) => tx.type === 'income' && tx.category === 'Salary')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const expectedIncome = Math.max(0, plannedIncome - salaryReceived);
+
+  // Income to budget with this month = received so far + still expected
+  const monthlyIncome = txMonthlyIncome + expectedIncome;
   const extraMonthlyIncome = txMonthlyIncome;
   const allocationIncome = monthlyIncome;
 
@@ -246,8 +252,8 @@ export function computeFinances(state: PauseState): ComputedFinances {
     .filter((tx) => tx.type === 'expense' && tx.debitAccount === 'emergency')
     .reduce((sum, tx) => sum + tx.amount, 0);
 
-  // Split fixed income with Budget Planner % and each logged income with its own mode (auto / no split / custom)
-  const plannedSplit = computeAllocationSplit(plannedIncome, state.budget);
+  // Split expected income with Budget Planner % and each logged income with its own mode (auto / no split / custom)
+  const expectedSplit = computeAllocationSplit(expectedIncome, state.budget);
   const sumTxSplits = (txs: Transaction[]): AllocationSplit =>
     txs
       .filter((tx) => tx.type === 'income')
@@ -265,20 +271,15 @@ export function computeFinances(state: PauseState): ComputedFinances {
       );
 
   const monthlyTxSplit = sumTxSplits(monthTransactions);
-  const allTimeTxSplit = sumTxSplits(state.transactions);
 
   const budgetAmounts: AllocationSplit = {
-    savings: plannedSplit.savings + monthlyTxSplit.savings,
+    savings: expectedSplit.savings + monthlyTxSplit.savings,
     essentials: 0,
-    personal: plannedSplit.personal + monthlyTxSplit.personal,
-    emergency: plannedSplit.emergency + monthlyTxSplit.emergency,
+    personal: expectedSplit.personal + monthlyTxSplit.personal,
+    emergency: expectedSplit.emergency + monthlyTxSplit.emergency,
   };
-  const allTimeAllocated: AllocationSplit = {
-    savings: plannedSplit.savings + allTimeTxSplit.savings,
-    essentials: 0,
-    personal: plannedSplit.personal + allTimeTxSplit.personal,
-    emergency: plannedSplit.emergency + allTimeTxSplit.emergency,
-  };
+  // Balances use only money that has actually arrived. Expected income is for planning.
+  const allTimeAllocated = sumTxSplits(state.transactions);
 
   const personalBalance =
     (state.budget.startingBalance || 0) +
@@ -525,17 +526,16 @@ export function buildFinancialSnapshot(state: PauseState): FinancialSnapshotPayl
         date: t.date,
         type: t.type,
         category: t.category,
-        description: t.description,
         amount: t.amount,
       })),
     goals: state.goals.map((g) => ({
-      name: g.name,
+      category: g.category,
       currentAmount: g.currentAmount,
       targetAmount: g.targetAmount,
       targetDate: g.targetDate,
     })),
     subscriptions: state.subscriptions.map((s) => ({
-      name: s.name,
+      category: s.category,
       monthlyCost: s.monthlyCost,
       active: s.active,
       usageRating: s.usageRating,

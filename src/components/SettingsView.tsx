@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react';
-import { CURRENCIES, type CurrencyCode, type PauseState } from '../types.ts';
+import { CURRENCIES, type CurrencyCode, type PauseState } from '../../shared/types.ts';
 import { exportTransactionsCSV } from '../utils/storage.ts';
 
 interface SettingsViewProps {

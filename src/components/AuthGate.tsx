@@ -43,7 +43,7 @@ export function AuthGate() {
             Your money, private to you.
           </h1>
           <p className="text-base sm:text-lg leading-relaxed text-ink-secondary">
-            Sign in with your Google account to enter your own balance, track real income and expenses, plan your budget and get personalised AI advice powered by Sarvam AI.
+            Sign in with your Google account to enter your own balance, track real income and expenses, plan your budget and get personalised AI advice powered by Sarvam AI, with Google Gemini as backup.
           </p>
 
           <div className="pt-2 space-y-3">
@@ -102,7 +102,7 @@ export function AuthGate() {
               <div>
                 <p className="text-base font-semibold">Personalised AI Financial Coach</p>
                 <p className="mt-0.5 text-sm text-slate-300">
-                  Ask Sarvam AI questions based strictly on your own transactions, goals, and subscriptions.
+                  Ask the AI coach questions based strictly on your own transactions, goals, and subscriptions.
                 </p>
               </div>
             </li>

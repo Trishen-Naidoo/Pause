@@ -12,7 +12,7 @@ import {
   type Transaction,
   type TransactionCategory,
   type TransactionType,
-} from '../types.ts';
+} from '../../shared/types.ts';
 import {
   computeAllocationSplit,
   computeAllocationSplitForTransaction,
@@ -21,7 +21,7 @@ import {
   getEffectiveSplitPcts,
   getTodayISO,
   hasCustomTransactionSplit,
-} from '../utils/finance.ts';
+} from '../../shared/finance.ts';
 
 interface TransactionsViewProps {
   transactions: Transaction[];

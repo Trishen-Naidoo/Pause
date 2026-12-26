@@ -11,8 +11,10 @@ import {
   PanelLeftOpen,
   X,
 } from 'lucide-react';
-import type { ChatMessage, CoachChatThread, FinancialSnapshotPayload } from '../types.ts';
-import { formatMoney } from '../utils/finance.ts';
+import type { ChatMessage, CoachChatThread, FinancialSnapshotPayload } from '../../shared/types.ts';
+import { postApi } from '../utils/api.ts';
+import { toCoachHistory } from '../../shared/coach.ts';
+import { formatMoney } from '../../shared/finance.ts';
 import {
   deleteCoachChatCloud,
   loadCoachChatsCloud,
@@ -323,40 +325,12 @@ export function AICoachView({
     setError(null);
     setLoading(true);
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
-
     try {
-      const res = await fetch('/api/coach', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          snapshot,
-          message: trimmed,
-          history: priorPersisted.map((m) => ({
-            role: m.role,
-            text: m.text,
-          })),
-        }),
+      const data = await postApi<{ reply?: unknown }>('/api/coach', {
+        snapshot,
+        message: trimmed,
+        history: toCoachHistory(priorPersisted),
       });
-      const rawText = await res.text();
-      let data: { reply?: unknown; error?: unknown } = {};
-      try {
-        data = rawText ? (JSON.parse(rawText) as { reply?: unknown; error?: unknown }) : {};
-      } catch {
-        throw new Error(
-          res.ok
-            ? 'Received an unexpected reply from the server. Please try again.'
-            : `AI Coach returned an error (${res.status}). Please try again.`
-        );
-      }
-
-      if (!res.ok) {
-        throw new Error(
-          typeof data?.error === 'string' ? data.error : 'AI Coach could not reply right now.'
-        );
-      }
 
       const replyText = String(data.reply ?? '').trim();
       if (!replyText) {
@@ -380,15 +354,10 @@ export function AICoachView({
       setChats((prev) => [completedThread, ...prev.filter((c) => c.id !== threadId)]);
       void upsertCoachChatCloud(userId, completedThread, isNewThread).catch(() => {});
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        setError('The AI Coach took too long to respond. Please try again.');
-      } else {
-        setError(err instanceof Error ? err.message : 'Unable to reach AI Coach right now.');
-      }
+      setError(err instanceof Error ? err.message : 'Unable to reach AI Coach right now.');
       // Still save the user's message so the conversation isn't lost if they switch chats
       void upsertCoachChatCloud(userId, optimisticThread, isNewThread).catch(() => {});
     } finally {
-      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   }
@@ -498,7 +467,7 @@ export function AICoachView({
             AI Financial Coach
           </h1>
           <p className="text-sm text-ink-secondary">
-            Powered by Sarvam AI using your real PAUSE balance, budgets, transactions, and goals.
+            Powered by Sarvam AI, with Google Gemini as backup. It sees your amounts, dates and categories, plus anything you type here.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
