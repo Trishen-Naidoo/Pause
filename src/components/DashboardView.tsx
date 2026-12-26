@@ -29,6 +29,7 @@ import type {
   PauseState,
   SectionId,
 } from '../types.ts';
+import { postApi } from '../utils/api.ts';
 import {
   computeGoalSchedule,
   formatMoney,
@@ -80,16 +81,8 @@ export function DashboardView({
     setInsightsLoading(true);
     setInsightsError(null);
     try {
-      const res = await fetch('/api/insights', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ snapshot }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(typeof data?.error === 'string' ? data.error : 'Could not load AI insights.');
-      }
-      const list = Array.isArray(data.insights) ? (data.insights as AIInsight[]) : [];
+      const data = await postApi<{ insights?: AIInsight[] }>('/api/insights', { snapshot });
+      const list = Array.isArray(data.insights) ? data.insights : [];
       setInsights(list);
       onSaveInsights(list);
     } catch (err) {

@@ -20,10 +20,23 @@ PAUSE is a simple web app built for Resolution 03 · Save More Money to help stu
    - **Income:** Use your saved auto-breakdown, send 100% to one bucket (savings, personal spending, or emergency fund), or enter a custom split.
    - **Expenses:** Choose which account (savings, personal spending, or emergency fund) to debit from.
    - **AI Coach shortcut:** Both income and expense views include a quick button to open the AI Coach.
-4. **AI Coach:** A chatbot with text-to-speech and speech-to-text (voice-to-text) for hands-free money advice.
+4. **AI Coach:** A chatbot that explains your own numbers, with suggested questions and saved chats.
 5. **Check Before You Buy:** Enter an item and price (like speakers) to get a purchase check, reflective questions, and a 24-hour cooler list to prevent impulse buys.
 6. **More Tab:**
    - **Budget Planner:** Review starting balances, breakdown settings, charts, and add extra income sources.
    - **Savings Goals:** Set targets (such as saving for speakers) and track streaks.
    - **Subscriptions:** Track recurring monthly plans like Netflix and Spotify.
 7. **Settings:** Manage your account (sign in/out), switch between light and dark mode, change currency, export transactions as CSV, or clear all data to reset the app.
+
+## How AI Is Used
+
+The app's own code does the math and decides every purchase verdict. AI only explains the results. It receives amounts, dates, categories and totals, never transaction descriptions, goal or subscription names, or account details. Anything you type to the coach is sent as written.
+
+## Development
+
+1. Install packages with `npx bun install`.
+2. Copy `.env.example` to `.env` and add your AI keys.
+3. Start the app with `npm run dev`.
+4. Before opening a PR, run `npm run lint`, `npm test` and `npm run build`.
+
+Pause is moving to an iOS and Android app. See the [migration plan](docs/mobile-migration-plan.md).
