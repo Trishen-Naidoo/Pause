@@ -6,6 +6,7 @@ import { createEmptyState } from '../shared/emptyState.ts';
 import { buildFinancialSnapshot, evaluatePurchaseMath, getTodayISO } from '../shared/finance.ts';
 import type { AiMessage, AiProvider } from './ai.ts';
 import { KeysUnavailableError } from './auth.ts';
+import { createDemoBankProvider } from './bank.ts';
 import { createApp, normalizeHistory, type AppOptions } from './app.ts';
 
 const SECRET = 'SecretName';
@@ -104,7 +105,7 @@ async function startApi(t: TestContext, options: Partial<AppOptions>) {
 }
 
 describe('access control', () => {
-  for (const path of ['/api/insights', '/api/coach', '/api/before-you-buy']) {
+  for (const path of ['/api/insights', '/api/coach', '/api/before-you-buy', '/api/bank/transactions']) {
     test(`${path} rejects missing and invalid tokens without calling AI`, async (t) => {
       const seen: AiMessage[][] = [];
       const post = await startApi(t, { providers: [replyWith('sarvam', 'hi', seen)] });
@@ -136,6 +137,53 @@ describe('access control', () => {
     assert.equal((await ask('user-1')).status, 200);
     assert.equal((await ask('user-1')).status, 429);
     assert.equal((await ask('user-2')).status, 200);
+  });
+});
+
+describe('bank linking', () => {
+  const query = { institutionId: 'demo-in', currency: 'INR', since: getTodayISO().slice(0, 8) + '01' };
+
+  test('is off without a provider', async (t) => {
+    const post = await startApi(t, {});
+    assert.equal((await post('/api/bank/institutions', {})).status, 503);
+  });
+
+  test('lists banks and returns transactions', async (t) => {
+    const post = await startApi(t, { bank: createDemoBankProvider() });
+    const list = await post('/api/bank/institutions', {});
+    assert.equal((list.data.institutions as { id: string }[])[0].id, 'demo-in-mu');
+    const res = await post('/api/bank/transactions', query);
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.data.transactions));
+  });
+
+  test('rejects unknown banks, unsupported currencies and invalid dates', async (t) => {
+    const post = await startApi(t, { bank: createDemoBankProvider() });
+    for (const change of [{ institutionId: 'x' }, { currency: 'MUR' }, { since: '2026-02-31' }, { since: null }]) {
+      assert.equal((await post('/api/bank/transactions', { ...query, ...change })).status, 400);
+    }
+  });
+
+  test('reports a provider failure without its details', async (t) => {
+    const bank = {
+      ...createDemoBankProvider(),
+      getTransactions: async () => {
+        throw new Error(SECRET);
+      },
+    };
+    const res = await (await startApi(t, { bank }))('/api/bank/transactions', query);
+    assert.equal(res.status, 502);
+    assert.ok(!JSON.stringify(res.data).includes(SECRET));
+  });
+
+  test('does not use up the AI limit', async (t) => {
+    const post = await startApi(t, {
+      bank: createDemoBankProvider(),
+      providers: [replyWith('sarvam', 'hello')],
+      limits: { perMinute: 1, perDay: 1 },
+    });
+    assert.equal((await post('/api/bank/institutions', {})).status, 200);
+    assert.equal((await post('/api/coach', { snapshot, message: 'hi' })).status, 200);
   });
 });
 

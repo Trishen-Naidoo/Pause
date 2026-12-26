@@ -2,10 +2,11 @@ import dotenv from 'dotenv';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
+import firebaseConfig from './shared/firebase-applet-config.json' with { type: 'json' };
 import { createProviders } from './server/ai.ts';
 import { createApp } from './server/app.ts';
 import { createFirebaseVerifier } from './server/auth.ts';
+import { createBankProvider } from './server/bank.ts';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +28,7 @@ async function start(): Promise<void> {
   const app = createApp({
     verifyToken: createFirebaseVerifier(firebaseConfig.projectId),
     providers,
+    bank: createBankProvider(process.env),
   });
 
   if (process.env.NODE_ENV === 'production') {

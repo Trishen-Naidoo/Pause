@@ -1,7 +1,8 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { AIInsight, BeforeYouBuyResult } from '../shared/types.ts';
-import { evaluatePurchaseMath, formatMoney } from '../shared/finance.ts';
+import { formatMoney } from '../shared/finance.ts';
+import { buildPurchaseReply, type PurchaseReply } from '../shared/purchase.ts';
+import type { AIInsight } from '../shared/types.ts';
 import {
   AiUnavailableError,
   cleanReply,
@@ -13,6 +14,7 @@ import {
   type AiProvider,
 } from './ai.ts';
 import { requireUser, type VerifyToken } from './auth.ts';
+import { createBankRouter, type BankProvider } from './bank.ts';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -29,10 +31,10 @@ const GROUND_RULES = [
 export interface AppOptions {
   verifyToken: VerifyToken;
   providers: AiProvider[];
+  /** Where bank data comes from. Without one, bank linking is off. */
+  bank?: BankProvider | null;
   limits?: { perMinute: number; perDay: number };
 }
-
-type BeforeYouBuyReply = Omit<BeforeYouBuyResult, 'item'>;
 
 function sendAiError(res: Response, err: unknown): void {
   if (err instanceof AiUnavailableError) {
@@ -96,6 +98,7 @@ export function normalizeHistory(raw: unknown): AiMessage[] {
 export function createApp({
   verifyToken,
   providers,
+  bank = null,
   limits = { perMinute: 15, perDay: 200 },
 }: AppOptions): Express {
   const app = express();
@@ -116,10 +119,20 @@ export function createApp({
     });
 
   // Sign-in is checked before the body is read, so strangers cannot make the server do work.
+  app.use('/api', requireUser(verifyToken));
+
+  const tooFast = 'Too many requests. Please wait a minute and try again.';
+  // Bank requests have their own limits, so they never use up the daily AI limit.
+  app.use(
+    '/api/bank',
+    limitPerUser(MINUTE_MS, limits.perMinute, tooFast),
+    express.json({ limit: '4kb' }),
+    createBankRouter(bank)
+  );
+
   app.use(
     '/api',
-    requireUser(verifyToken),
-    limitPerUser(MINUTE_MS, limits.perMinute, 'Too many requests. Please wait a minute and try again.'),
+    limitPerUser(MINUTE_MS, limits.perMinute, tooFast),
     limitPerUser(DAY_MS, limits.perDay, 'You have reached today’s AI limit. Please try again tomorrow.'),
     express.json({ limit: '64kb' })
   );
@@ -213,32 +226,8 @@ export function createApp({
       return;
     }
 
-    const math = evaluatePurchaseMath(snapshot, price, essential);
+    const local = buildPurchaseReply(snapshot, price, essential);
     const money = (n: number) => formatMoney(n, snapshot.currency);
-    const weeks = `${math.weeksToSave} week${math.weeksToSave === 1 ? '' : 's'}`;
-    const verdictLabel = {
-      affordable: 'Affordable right now',
-      wait: 'Consider waiting',
-      not_recommended: 'Not recommended right now',
-    }[math.verdict];
-
-    const local: BeforeYouBuyReply = {
-      price,
-      essential,
-      ...math,
-      headline: verdictLabel,
-      explanation: {
-        not_recommended: `Spending ${money(price)} leaves ${money(math.remainingPersonalAfter)} in your personal budget and ${money(math.remainingBalanceAfter)} in available balance while ${money(snapshot.upcomingSubscriptionsTotal)} in subscriptions renew soon.`,
-        wait: `This equals ${math.daysOfAllowance} days of your daily allowance (${money(snapshot.dailyAllowance)}/day). A 24-hour pause helps confirm it beats your existing goals.`,
-        affordable: `This fits inside your remaining personal budget (${money(snapshot.budget.personal - snapshot.actualByBucket.personal)}) without disrupting your savings goals.`,
-      }[math.verdict],
-      savingsPlan: `Set aside ${money(math.suggestedWeeklySave)} per week to afford this in about ${weeks} without touching your emergency fund or monthly savings target.`,
-      impactNote:
-        math.remainingPersonalAfter < 0
-          ? `Exceeds remaining personal budget by ${money(Math.abs(math.remainingPersonalAfter))}.`
-          : `Leaves ${money(math.remainingPersonalAfter)} in personal budget this month.`,
-      source: 'local',
-    };
 
     try {
       const { value, source } = await generateWithFallback(
@@ -259,11 +248,11 @@ export function createApp({
             role: 'user',
             content: [
               `Price: ${money(price)} (${essential ? 'Essential' : 'Non-essential'})`,
-              `Verdict (already decided): ${verdictLabel}`,
-              `Days of daily allowance: ${math.daysOfAllowance}`,
-              `Remaining personal budget after purchase: ${money(math.remainingPersonalAfter)}`,
-              `Remaining available balance after purchase: ${money(math.remainingBalanceAfter)}`,
-              `Savings plan: ${money(math.suggestedWeeklySave)}/week for about ${weeks}`,
+              `Verdict (already decided): ${local.headline}`,
+              `Days of daily allowance: ${local.daysOfAllowance}`,
+              `Remaining personal budget after purchase: ${money(local.remainingPersonalAfter)}`,
+              `Remaining available balance after purchase: ${money(local.remainingBalanceAfter)}`,
+              `Savings plan: ${money(local.suggestedWeeklySave)}/week for about ${local.weeksToSave} week(s)`,
               '',
               'Financial snapshot:',
               summarizeSnapshot(snapshot),
@@ -272,7 +261,7 @@ export function createApp({
         ],
         parsePurchaseText
       );
-      res.json({ ...local, ...value, source } satisfies BeforeYouBuyReply);
+      res.json({ ...local, ...value, source } satisfies PurchaseReply);
     } catch (err) {
       // The app's own math is complete without AI, so the check still works.
       if (err instanceof AiUnavailableError) res.json(local);
