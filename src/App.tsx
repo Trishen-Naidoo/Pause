@@ -30,14 +30,14 @@ import type {
   SubscriptionItem,
   Transaction,
   WaitingItem,
-} from './types.ts';
-import { createEmptyState } from './utils/demoData.ts';
+} from '../shared/types.ts';
+import { createEmptyState } from '../shared/emptyState.ts';
 import {
   buildFinancialSnapshot,
   computeFinances,
   formatMoney,
   getTodayISO,
-} from './utils/finance.ts';
+} from '../shared/finance.ts';
 import {
   addWaitingCloud,
   clearUserWorkspaceCloud,

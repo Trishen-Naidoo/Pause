@@ -14,9 +14,9 @@ import type {
   CurrencyCode,
   FinancialSnapshotPayload,
   WaitingItem,
-} from '../types.ts';
+} from '../../shared/types.ts';
 import { postApi } from '../utils/api.ts';
-import { formatCountdown, formatMoney } from '../utils/finance.ts';
+import { formatCountdown, formatMoney } from '../../shared/finance.ts';
 
 interface BeforeYouBuyViewProps {
   snapshot: FinancialSnapshotPayload;

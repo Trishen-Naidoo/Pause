@@ -11,9 +11,10 @@ import {
   PanelLeftOpen,
   X,
 } from 'lucide-react';
-import type { ChatMessage, CoachChatThread, FinancialSnapshotPayload } from '../types.ts';
+import type { ChatMessage, CoachChatThread, FinancialSnapshotPayload } from '../../shared/types.ts';
 import { postApi } from '../utils/api.ts';
-import { formatMoney } from '../utils/finance.ts';
+import { toCoachHistory } from '../../shared/coach.ts';
+import { formatMoney } from '../../shared/finance.ts';
 import {
   deleteCoachChatCloud,
   loadCoachChatsCloud,
@@ -328,11 +329,7 @@ export function AICoachView({
       const data = await postApi<{ reply?: unknown }>('/api/coach', {
         snapshot,
         message: trimmed,
-        // The server uses the last 10 turns; sending more could exceed its size limit.
-        history: priorPersisted.slice(-10).map((m) => ({
-          role: m.role,
-          text: m.text.slice(0, 1500),
-        })),
+        history: toCoachHistory(priorPersisted),
       });
 
       const replyText = String(data.reply ?? '').trim();
@@ -470,7 +467,7 @@ export function AICoachView({
             AI Financial Coach
           </h1>
           <p className="text-sm text-ink-secondary">
-            Powered by Sarvam AI using your real PAUSE balance, budgets, transactions, and goals.
+            Powered by Sarvam AI, with Google Gemini as backup. It sees your amounts, dates and categories, plus anything you type here.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">

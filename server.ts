@@ -1,6 +1,5 @@
 import dotenv from 'dotenv';
 import express from 'express';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
@@ -10,8 +9,13 @@ import { createFirebaseVerifier } from './server/auth.ts';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
-// Load .env from the project root in dev (tsx server.ts) and in the bundle (node dist/server.mjs)
+// Load .env from the project root in dev (tsx server.ts) and in the bundle (node build/server.mjs)
 dotenv.config({ path: [path.resolve('.env'), path.resolve(currentDir, '../.env')], quiet: true });
+
+// The bundle always runs in production mode; source files need NODE_ENV=production.
+const isBundle = import.meta.url.endsWith('.mjs');
+if (isBundle) process.env.NODE_ENV = 'production';
+const publicDir = path.resolve(currentDir, isBundle ? '../dist' : 'dist');
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -26,9 +30,6 @@ async function start(): Promise<void> {
   });
 
   if (process.env.NODE_ENV === 'production') {
-    const publicDir = fs.existsSync(path.join(currentDir, 'index.html'))
-      ? currentDir
-      : path.resolve(currentDir, 'dist');
     app.use(express.static(publicDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(publicDir, 'index.html'));

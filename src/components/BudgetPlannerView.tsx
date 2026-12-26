@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { Plus, Trash2, AlertTriangle } from 'lucide-react';
-import type { BudgetPlan, CurrencyCode, IncomeSource } from '../types.ts';
+import type { BudgetPlan, CurrencyCode, IncomeSource } from '../../shared/types.ts';
 import {
   computeAllocationSplitForTransaction,
   formatMoney,
@@ -9,7 +9,7 @@ import {
   getEffectiveSplitPcts,
   hasCustomTransactionSplit,
   type ComputedFinances,
-} from '../utils/finance.ts';
+} from '../../shared/finance.ts';
 
 interface BudgetPlannerViewProps {
   budget: BudgetPlan;
@@ -224,7 +224,7 @@ export function BudgetPlannerView({
               <h2 className="text-base font-semibold text-ink">Allocation breakdown</h2>
               <p className="text-xs text-ink-muted tabular-nums">
                 {finances.txMonthlyIncome > 0 && finances.plannedIncome > 0
-                  ? `Based on ${formatMoney(finances.monthlyIncome, currency)} (${formatMoney(finances.plannedIncome, currency)} fixed + ${formatMoney(finances.txMonthlyIncome, currency)} logged)`
+                  ? `Based on ${formatMoney(finances.monthlyIncome, currency)} (${formatMoney(finances.txMonthlyIncome, currency)} received + ${formatMoney(finances.monthlyIncome - finances.txMonthlyIncome, currency)} expected)`
                   : finances.plannedIncome === 0 && finances.txMonthlyIncome > 0
                     ? `Based on ${formatMoney(finances.monthlyIncome, currency)} income logged this month`
                     : `Based on ${formatMoney(finances.monthlyIncome, currency)} monthly income`}

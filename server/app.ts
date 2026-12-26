@@ -1,7 +1,7 @@
-import express, { type Express, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { AIInsight, BeforeYouBuyResult } from '../src/types.ts';
-import { evaluatePurchaseMath, formatMoney } from '../src/utils/finance.ts';
+import type { AIInsight, BeforeYouBuyResult } from '../shared/types.ts';
+import { evaluatePurchaseMath, formatMoney } from '../shared/finance.ts';
 import {
   AiUnavailableError,
   cleanReply,
@@ -60,7 +60,6 @@ function parseInsights(raw: string): AIInsight[] | null {
 }
 
 interface PurchaseText {
-  headline: string;
   explanation: string;
   savingsPlan: string;
 }
@@ -72,11 +71,10 @@ function parsePurchaseText(raw: string): PurchaseText | null {
     return typeof value === 'string' ? value.trim().slice(0, max) : '';
   };
   const result = {
-    headline: field('headline', 80),
     explanation: field('explanation', 320),
     savingsPlan: field('savingsPlan', 320),
   };
-  return result.headline && result.explanation && result.savingsPlan ? result : null;
+  return result.explanation && result.savingsPlan ? result : null;
 }
 
 /** Returns history with alternating roles that starts with the user and ends with the assistant. */
@@ -253,7 +251,7 @@ export function createApp({
               GROUND_RULES,
               'The verdict is already decided. Never change or contradict it.',
               'Be calm, direct, practical, and encouraging.',
-              'Return ONLY a valid JSON object with keys: "headline" (short 3-6 word headline matching the verdict), "explanation" (2 concise sentences explaining why using the exact figures), and "savingsPlan" (1-2 practical sentences describing the supplied savings plan).',
+              'Return ONLY a valid JSON object with keys: "explanation" (2 concise sentences explaining why using the exact figures), and "savingsPlan" (1-2 practical sentences describing the supplied savings plan).',
               'No markdown fences, no commentary outside the JSON object.',
             ].join(' '),
           },
@@ -280,6 +278,18 @@ export function createApp({
       if (err instanceof AiUnavailableError) res.json(local);
       else sendAiError(res, err);
     }
+  });
+
+  // Express's default handler would log the request body and can reveal file paths.
+  app.use('/api', (err: { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const isClientError = err.status !== undefined && err.status >= 400 && err.status < 500;
+    res.status(isClientError ? err.status! : 500).json({
+      error: isClientError ? 'The request could not be read.' : 'Something went wrong. Please try again.',
+    });
   });
 
   return app;

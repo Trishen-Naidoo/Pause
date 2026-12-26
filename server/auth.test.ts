@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { generateKeyPair, SignJWT, type CryptoKey } from 'jose';
-import { createFirebaseVerifier, type VerifyToken } from './auth.ts';
+import { createFirebaseVerifier, KeysUnavailableError, type VerifyToken } from './auth.ts';
 
 const PROJECT = 'pause-test';
 const ISSUER = `https://securetoken.google.com/${PROJECT}`;
@@ -43,5 +43,12 @@ describe('createFirebaseVerifier', () => {
 
   test('rejects users without a verified email', async () => {
     await assert.rejects(verify(await sign({ verified: false })));
+  });
+
+  test('reports a key download failure separately from a bad token', async () => {
+    const offline = createFirebaseVerifier(PROJECT, async () => {
+      throw new TypeError('fetch failed');
+    });
+    await assert.rejects(offline(await sign()), KeysUnavailableError);
   });
 });

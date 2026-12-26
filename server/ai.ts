@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { SarvamAIClient } from 'sarvamai';
-import type { FinancialSnapshotPayload } from '../src/types.ts';
-import { formatMoney } from '../src/utils/finance.ts';
+import type { FinancialSnapshotPayload } from '../shared/types.ts';
+import { formatMoney } from '../shared/finance.ts';
 
 const SARVAM_MODEL = 'sarvam-105b';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
@@ -245,7 +245,7 @@ export function summarizeSnapshot(s: FinancialSnapshotPayload): string {
     `Currency: ${s.currency}`,
     `Total available balance: ${money(s.totalBalance)}`,
     `Planned monthly income: ${money(s.plannedIncome)}`,
-    `Actual monthly income so far: ${money(s.monthlyIncome)}`,
+    `This month's income, received plus still expected: ${money(s.monthlyIncome)}`,
     `Actual monthly expenses so far: ${money(s.monthlyExpenses)}`,
     `Net savings this month: ${money(s.monthlySavings)} (${s.monthlySavingsRate}% rate)`,
     `Budget plan: Savings ${money(s.budget.savings)}, Personal spending ${money(s.budget.personal)}, Emergency funds ${money(s.budget.emergency)}`,

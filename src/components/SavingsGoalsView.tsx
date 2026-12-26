@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2, Award, Flame, Check, Target } from 'lucide-react';
-import type { CurrencyCode, GamificationState, SavingsGoal } from '../types.ts';
-import { computeGoalSchedule, formatMoney, formatShortDate, type ComputedFinances } from '../utils/finance.ts';
+import type { CurrencyCode, GamificationState, SavingsGoal } from '../../shared/types.ts';
+import { computeGoalSchedule, formatMoney, formatShortDate, type ComputedFinances } from '../../shared/finance.ts';
 
 interface SavingsGoalsViewProps {
   goals: SavingsGoal[];

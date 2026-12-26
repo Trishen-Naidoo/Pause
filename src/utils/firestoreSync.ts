@@ -22,9 +22,9 @@ import type {
   SubscriptionItem,
   Transaction,
   WaitingItem,
-} from '../types.ts';
-import { createEmptyState } from './demoData.ts';
-import { getTodayISO } from './finance.ts';
+} from '../../shared/types.ts';
+import { createEmptyState } from '../../shared/emptyState.ts';
+import { getTodayISO } from '../../shared/finance.ts';
 
 const VALID_CURRENCIES = new Set(['MUR', 'USD', 'EUR', 'GBP', 'INR', 'ZAR']);
 const WORKSPACE_KEYS = new Set([

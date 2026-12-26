@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { describe, test, type TestContext } from 'node:test';
-import type { PauseState } from '../src/types.ts';
-import { createEmptyState } from '../src/utils/demoData.ts';
-import { buildFinancialSnapshot, evaluatePurchaseMath, getTodayISO } from '../src/utils/finance.ts';
+import type { PauseState } from '../shared/types.ts';
+import { createEmptyState } from '../shared/emptyState.ts';
+import { buildFinancialSnapshot, evaluatePurchaseMath, getTodayISO } from '../shared/finance.ts';
 import type { AiMessage, AiProvider } from './ai.ts';
+import { KeysUnavailableError } from './auth.ts';
 import { createApp, normalizeHistory, type AppOptions } from './app.ts';
 
 const SECRET = 'SecretName';
@@ -115,6 +116,15 @@ describe('access control', () => {
     });
   }
 
+  test('does not tell users to sign in again when tokens cannot be checked', async (t) => {
+    const post = await startApi(t, {
+      verifyToken: async () => {
+        throw new KeysUnavailableError('offline');
+      },
+    });
+    assert.equal((await post('/api/coach', {})).status, 503);
+  });
+
   test('limits each user separately', async (t) => {
     const post = await startApi(t, {
       providers: [replyWith('sarvam', 'hello')],
@@ -206,6 +216,7 @@ describe('Before You Buy', () => {
 
     assert.equal(math.verdict, 'not_recommended');
     assert.equal(data.verdict, math.verdict);
+    assert.notEqual(data.headline, 'Buy it');
     assert.equal(data.weeksToSave, math.weeksToSave);
     assert.equal(data.source, 'gemini');
   });
@@ -237,4 +248,16 @@ test('normalizeHistory alternates roles and drops an unanswered question', () =>
     { role: 'user', content: 'a\n\nb' },
     { role: 'assistant', content: 'c' },
   ]);
+});
+
+test('unreadable and oversized requests get a JSON error without internal details', async (t) => {
+  const post = await startApi(t, { providers: [replyWith('sarvam', 'hello')] });
+
+  const unreadable = await post('/api/coach', 'not an object');
+  assert.equal(unreadable.status, 400);
+  assert.deepEqual(unreadable.data, { error: 'The request could not be read.' });
+
+  const oversized = await post('/api/coach', { message: 'x'.repeat(2_000_000) });
+  assert.equal(oversized.status, 413);
+  assert.deepEqual(oversized.data, { error: 'The request could not be read.' });
 });

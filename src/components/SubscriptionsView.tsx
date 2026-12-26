@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2, AlertCircle } from 'lucide-react';
-import type { CurrencyCode, SubscriptionItem } from '../types.ts';
-import { daysUntilDate, formatMoney, formatShortDate, getTodayISO, type ComputedFinances } from '../utils/finance.ts';
+import type { CurrencyCode, SubscriptionItem } from '../../shared/types.ts';
+import { daysUntilDate, formatMoney, formatShortDate, getTodayISO, type ComputedFinances } from '../../shared/finance.ts';
 
 interface SubscriptionsViewProps {
   subscriptions: SubscriptionItem[];

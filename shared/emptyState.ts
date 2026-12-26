@@ -1,4 +1,4 @@
-import type { PauseState } from '../types.ts';
+import type { PauseState } from './types.ts';
 
 function isoToday(): string {
   const d = new Date();
