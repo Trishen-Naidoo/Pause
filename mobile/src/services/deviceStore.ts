@@ -19,7 +19,7 @@ export async function writeDevice(key: string, value: unknown): Promise<void> {
   try {
     await AsyncStorage.setItem(key, JSON.stringify(value));
   } catch {
-    console.warn(`Could not save "${key}" on this device.`);
+    console.warn('Could not save a preference on this device.');
   }
 }
 

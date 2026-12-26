@@ -39,4 +39,6 @@ The app's own code does the math and decides every purchase verdict. AI only exp
 3. Start the app with `npm run dev`.
 4. Before opening a PR, run `npm run lint`, `npm test` and `npm run build`.
 
-Pause is moving to an iOS and Android app. See the [migration plan](docs/mobile-migration-plan.md).
+## Mobile App
+
+The iOS and Android app is in [mobile](mobile/README.md). It has the same features as the web app, plus demo bank linking. The web app stays until the mobile app has been tested on a phone. See the [migration plan](docs/mobile-migration-plan.md).

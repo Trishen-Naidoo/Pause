@@ -42,7 +42,8 @@ describe('sweeping unused allowance', () => {
 
   test('undoes only the last of several sweeps', () => {
     const one = sweepUnused(withGoal(), 50, [])!;
-    const two = sweepUnused(one.state, 20, one.history)!;
+    const two = sweepUnused(one.state, 70, one.history)!;
+    assert.equal(two.amount, 20);
     const undone = revertSweep(two.state, two.history)!;
     assert.equal(undone.state.budget.sweptToSavings, 50);
     assert.deepEqual(undone.history, one.history);
@@ -53,6 +54,13 @@ describe('sweeping unused allowance', () => {
     const undone = revertSweep({ ...swept.state, goals: [goal] }, swept.history)!;
     assert.equal(undone.goal, null);
     assert.equal(undone.state.goals[0].currentAmount, 100);
+  });
+
+  test('does not move the same allowance twice in one day', () => {
+    const one = sweepUnused(withGoal(), 50, [])!;
+    assert.equal(sweepUnused(one.state, 50, one.history), null);
+    const yesterday = [{ amount: 50, goalId: null, date: '2020-01-01' }];
+    assert.equal(sweepUnused(withGoal(), 50, yesterday)?.amount, 50);
   });
 
   test('does nothing when there is nothing to move', () => {

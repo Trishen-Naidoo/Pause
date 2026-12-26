@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 
 export function DailyAllowance() {
   const { colors } = useTheme();
-  const { state, finances, sweep, undoSweep } = useApp();
+  const { state, finances, sweepable, sweep, undoSweep } = useApp();
   const navigation = useNavigation();
   const money = (n: number) => formatMoney(n, state.currency);
   const left = finances.remainingDailyAllowance;
@@ -46,13 +46,13 @@ export function DailyAllowance() {
         <Stat label="Saved by pausing" value={money(state.gamification.skippedSavingsTotal)} />
       </Row>
       <Button label="Check a purchase" tone="dark" onPress={() => navigation.navigate('Check')} />
-      {(left > 0 || swept > 0) && (
+      {(sweepable > 0 || swept > 0) && (
         <Row>
-          {left > 0 && (
-            <Button label="Move unused to savings" tone="soft" small onPress={() => void sweep()} style={{ flex: 1 }} />
+          {sweepable > 0 && (
+            <Button label="Move unused to savings" tone="soft" small onPress={() => sweep()} style={{ flex: 1 }} />
           )}
           {swept > 0 && (
-            <Button label="Undo last move" tone="outline" small icon={RotateCcw} onPress={() => void undoSweep()} />
+            <Button label="Undo last move" tone="outline" small icon={RotateCcw} onPress={() => undoSweep()} />
           )}
         </Row>
       )}

@@ -66,11 +66,12 @@ function ReviewRow({ item: { transaction: tx, likelyDuplicateOf }, chosen, onTog
   const { colors } = useTheme();
   const { state } = useApp();
   const amount = `${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount, state.currency)}`;
+  const warning = likelyDuplicateOf === null ? null : `Looks like “${likelyDuplicateOf}”, which you already added`;
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: chosen }}
-      accessibilityLabel={`${tx.description}, ${amount}, ${formatShortDate(tx.date)}`}
+      accessibilityLabel={[tx.description, amount, formatShortDate(tx.date), warning].filter(Boolean).join(', ')}
       onPress={onToggle}
       style={styles.row}
     >
@@ -88,9 +89,9 @@ function ReviewRow({ item: { transaction: tx, likelyDuplicateOf }, chosen, onTog
         <Txt size={12} muted>
           {formatShortDate(tx.date)} · {tx.category}
         </Txt>
-        {likelyDuplicateOf !== null && (
+        {warning && (
           <Txt size={12} color={colors.amberText}>
-            Looks like “{likelyDuplicateOf}”, which you already added
+            {warning}
           </Txt>
         )}
       </View>

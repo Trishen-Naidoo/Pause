@@ -46,6 +46,10 @@ current feature. Demo by 30 December 2026, then production polish.
 
 ## Feature parity checklist
 
+Every item below is built. Tick each one after testing it on a phone with a real account.
+The main actions on each screen were tried in the browser preview with made-up data. Not tried yet: Google sign-in, saving to
+Firestore, AI replies and sharing the CSV file. These need a phone build or the live server.
+
 - [ ] Google sign-in and sign-out, private per-user data
 - [ ] Starting balances, monthly income and split percentages
 - [ ] Dashboard balances, daily allowance, insights, streak, score, badges, challenges
@@ -56,6 +60,7 @@ current feature. Demo by 30 December 2026, then production polish.
 - [ ] Savings goals and subscriptions
 - [ ] AI Coach with suggested questions and saved chats
 - [ ] Before You Buy, 24-hour list, skip and save, buy now
+- [ ] Demo bank: link, review payments, skip duplicates, unlink
 - [ ] Light and dark mode, six currencies, CSV export, clear all data
 
 ## Needed from the project owner

@@ -251,13 +251,33 @@ export function DateField({ label, value, onChange, style }: DateFieldProps) {
     return <TextField label={label} value={value} onChangeText={onChange} style={style} />;
   }
 
+  if (Platform.OS === 'ios') {
+    return (
+      <Labelled label={label} style={style}>
+        <View style={[control, styles.iosDate]}>
+          <DateTimePicker
+            accessibilityLabel={label}
+            value={toDate(value)}
+            mode="date"
+            display="compact"
+            themeVariant={mode}
+            accentColor={colors.emerald}
+            onChange={(_event, picked) => {
+              if (picked) onChange(toISODate(picked));
+            }}
+          />
+        </View>
+      </Labelled>
+    );
+  }
+
   const shown = toDate(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <Labelled label={label} style={style}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown}`}
-        onPress={() => setOpen((wasOpen) => !wasOpen)}
+        onPress={() => setOpen(true)}
         style={[control, styles.selectControl]}
       >
         <Txt size={15} numberOfLines={1} style={{ flex: 1 }}>
@@ -269,9 +289,6 @@ export function DateField({ label, value, onChange, style }: DateFieldProps) {
         <DateTimePicker
           value={toDate(value)}
           mode="date"
-          display={Platform.OS === 'ios' ? 'compact' : 'default'}
-          themeVariant={mode}
-          accentColor={colors.emerald}
           onChange={(event, picked) => {
             setOpen(false);
             if (event.type === 'set' && picked) onChange(toISODate(picked));
@@ -284,6 +301,7 @@ export function DateField({ label, value, onChange, style }: DateFieldProps) {
 
 const styles = StyleSheet.create({
   selectControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iosDate: { justifyContent: 'center', alignItems: 'flex-start', paddingHorizontal: 4 },
   option: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12 },
   segments: { flexDirection: 'row', padding: 4, borderRadius: 12, gap: 4 },
   segment: {

@@ -16,11 +16,19 @@ const TONE_LABELS: Record<AIInsight['tone'], string> = {
 
 export function Insights() {
   const { colors } = useTheme();
-  const { state, finances, snapshot, isPreview, saveInsights } = useApp();
+  const { state, finances, snapshot, isPreview, clearCount, saveInsights } = useApp();
   const navigation = useNavigation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedOnce = useRef(false);
+  // A reply that arrives after signing out or clearing data belongs to the old account, so it is dropped.
+  const liveClearCount = useRef<number | null>(clearCount);
+  useEffect(() => {
+    liveClearCount.current = clearCount;
+    return () => {
+      liveClearCount.current = null;
+    };
+  }, [clearCount]);
   const insights = state.savedInsights;
   const toneColors: Record<AIInsight['tone'], string> = {
     positive: colors.emeraldText,
@@ -33,13 +41,14 @@ export function Insights() {
     setError(null);
     try {
       const data = await postApi<{ insights?: AIInsight[] }>('/api/insights', { snapshot });
+      if (liveClearCount.current !== clearCount) return;
       saveInsights(Array.isArray(data.insights) ? data.insights : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not get insights right now.');
     } finally {
       setLoading(false);
     }
-  }, [snapshot, saveInsights]);
+  }, [snapshot, clearCount, saveInsights]);
 
   // Fetches once when the app opens, if there is something to describe.
   useEffect(() => {

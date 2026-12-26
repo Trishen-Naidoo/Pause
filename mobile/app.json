@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.pausebudget.app"
+      "package": "com.pausebudget.app",
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"

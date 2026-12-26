@@ -12,6 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface SweepEntry {
   amount: number;
   goalId: string | null;
+  /** The day of the sweep, as YYYY-MM-DD. Older entries do not have it. */
+  date?: string;
 }
 
 export interface SweepResult {
@@ -123,13 +125,20 @@ function moveSwept(state: PauseState, change: number, goal: SavingsGoal | null):
   };
 }
 
+/** How much of today's allowance is still free to move, after what was already moved today. */
+export function getSweepable(remainingAllowance: number, history: SweepEntry[], today = getTodayISO()): number {
+  const alreadyMoved = history.filter((entry) => entry.date === today).reduce((sum, entry) => sum + entry.amount, 0);
+  return Math.max(0, Math.round(remainingAllowance) - alreadyMoved);
+}
+
 /** Moves today's unused allowance into savings, and into the first goal if there is one. */
 export function sweepUnused(
   state: PauseState,
   remainingAllowance: number,
   history: SweepEntry[]
 ): SweepResult | null {
-  const amount = Math.max(0, Math.round(remainingAllowance));
+  const today = getTodayISO();
+  const amount = getSweepable(remainingAllowance, history, today);
   if (amount <= 0) return null;
   const first = state.goals[0];
   const goal = first ? { ...first, currentAmount: first.currentAmount + amount } : null;
@@ -137,7 +146,7 @@ export function sweepUnused(
     state: moveSwept(state, amount, goal),
     goal,
     amount,
-    history: [...history, { amount, goalId: goal?.id ?? null }],
+    history: [...history, { amount, goalId: goal?.id ?? null, date: today }],
   };
 }
 

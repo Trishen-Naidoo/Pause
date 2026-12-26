@@ -4,7 +4,7 @@ import {
   deleteField,
   doc,
   getDoc,
-  getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   setDoc,
@@ -128,10 +128,10 @@ export async function loadOrCreateUserWorkspace(uid: string): Promise<PauseState
 
     const d = snap.data();
     const [txSnap, goalSnap, subSnap, waitSnap] = await Promise.all([
-      getDocs(query(collection(db, 'users', uid, 'transactions'), where('ownerId', '==', uid))),
-      getDocs(query(collection(db, 'users', uid, 'goals'), where('ownerId', '==', uid))),
-      getDocs(query(collection(db, 'users', uid, 'subscriptions'), where('ownerId', '==', uid))),
-      getDocs(query(collection(db, 'users', uid, 'waiting'), where('ownerId', '==', uid))),
+      getDocsFromServer(query(collection(db, 'users', uid, 'transactions'), where('ownerId', '==', uid))),
+      getDocsFromServer(query(collection(db, 'users', uid, 'goals'), where('ownerId', '==', uid))),
+      getDocsFromServer(query(collection(db, 'users', uid, 'subscriptions'), where('ownerId', '==', uid))),
+      getDocsFromServer(query(collection(db, 'users', uid, 'waiting'), where('ownerId', '==', uid))),
     ]);
 
     const transactions: Transaction[] = txSnap.docs
@@ -464,7 +464,7 @@ export async function deleteWaitingCloud(uid: string, id: string): Promise<void>
 
 export async function loadCoachChatsCloud(uid: string): Promise<CoachChatThread[]> {
   try {
-    const snap = await getDocs(
+    const snap = await getDocsFromServer(
       query(collection(db, 'users', uid, 'coachChats'), where('ownerId', '==', uid))
     );
     return snap.docs
@@ -576,7 +576,7 @@ export async function clearUserWorkspaceCloud(uid: string, emptyState: PauseStat
   try {
     const snaps = await Promise.all(
       ['transactions', 'goals', 'subscriptions', 'waiting', 'coachChats'].map((name) =>
-        getDocs(query(collection(db, 'users', uid, name), where('ownerId', '==', uid)))
+        getDocsFromServer(query(collection(db, 'users', uid, name), where('ownerId', '==', uid)))
       )
     );
     const refs = snaps.flatMap((snap) => snap.docs.map((item) => item.ref));

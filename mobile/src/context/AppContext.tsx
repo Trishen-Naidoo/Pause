@@ -5,12 +5,14 @@ import {
   applyQuickSetup,
   createPurchase,
   createWaitingItem,
+  getSweepable,
   removeById,
   revertSweep,
   skipPurchase,
   sweepUnused,
   toggleChallenge,
   upsertById,
+  type SweepEntry,
   type SweepResult,
 } from '../../../shared/actions.ts';
 import { createEmptyState } from '../../../shared/emptyState.ts';
@@ -18,6 +20,7 @@ import {
   buildFinancialSnapshot,
   computeFinances,
   formatMoney,
+  getTodayISO,
   type ComputedFinances,
 } from '../../../shared/finance.ts';
 import type {
@@ -33,6 +36,7 @@ import type {
 } from '../../../shared/types.ts';
 import { dismissBankPayments, writeBankLink } from '../services/bank';
 import { readSweepHistory, writeSweepHistory } from '../services/deviceStore';
+import { clearExports } from '../services/csvExport';
 import { auth } from '../services/firebase';
 import * as cloud from '../services/firestoreSync';
 import { signOutOfGoogle } from '../services/googleSignIn';
@@ -64,8 +68,8 @@ interface AppActions {
   addToWaiting: (result: BeforeYouBuyResult) => void;
   buyNow: (item: string, price: number, essential: boolean, fromWaitingId?: string) => void;
   removeWaiting: (id: string) => void;
-  sweep: () => Promise<void>;
-  undoSweep: () => Promise<void>;
+  sweep: () => void;
+  undoSweep: () => void;
   toggleChallenge: (id: string) => void;
   changeCurrency: (currency: CurrencyCode) => void;
   saveInsights: (insights: AIInsight[]) => void;
@@ -81,13 +85,47 @@ interface AppValue extends AppActions {
   clearCount: number;
   state: PauseState;
   finances: ComputedFinances;
+  /** Unused allowance that can still be moved to savings today. */
+  sweepable: number;
   snapshot: FinancialSnapshotPayload;
 }
 
 const META_SYNC_DELAY_MS = 900;
 const SLOW_SAVE_MS = 10_000;
+const SIGN_OUT_SAVE_MS = 5_000;
+const DATE_CHECK_MS = 60_000;
 const PREVIEW_USER: AppUser = { uid: 'preview', name: 'Preview', email: null };
 const isPreview = __DEV__ && process.env.EXPO_PUBLIC_PREVIEW === '1';
+
+/** Today's date, kept right while the app stays open overnight or returns from the background. */
+function useToday(): string {
+  const [today, setToday] = useState(getTodayISO);
+  useEffect(() => {
+    const update = () => setToday(getTodayISO());
+    const timer = setInterval(update, DATE_CHECK_MS);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') update();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
+  return today;
+}
+
+/** Waits for a save, but not forever: offline saves stay pending until the phone reconnects. */
+async function savedInTime(saving: Promise<void>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), SIGN_OUT_SAVE_MS);
+  });
+  try {
+    return await Promise.race([saving.then(() => true, () => false), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const AppContext = createContext<AppValue | null>(null);
 
@@ -98,10 +136,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PauseState>(isPreview ? createSampleState : createEmptyState);
 
   const [clearCount, setClearCount] = useState(0);
+  const [sweepHistory, setSweepHistory] = useState<SweepEntry[]>([]);
+  const today = useToday();
 
   // Refs hold the latest values so that quick, repeated taps never work from old data.
   const stateRef = useRef(state);
   const userRef = useRef(user);
+  const sweepHistoryRef = useRef(sweepHistory);
   const metaTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const commit = useCallback((next: PauseState): PauseState => {
@@ -109,6 +150,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     stateRef.current = stamped;
     setState(stamped);
     return stamped;
+  }, []);
+
+  const commitSweepHistory = useCallback((history: SweepEntry[]) => {
+    sweepHistoryRef.current = history;
+    setSweepHistory(history);
   }, []);
 
   /** Saves in the background, and tells the user if it fails or is still waiting for a connection. */
@@ -142,15 +188,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (uid: string) => {
       setStatus('loading');
       try {
-        const remote = await cloud.loadOrCreateUserWorkspace(uid);
+        const [remote, history] = await Promise.all([
+          cloud.loadOrCreateUserWorkspace(uid),
+          readSweepHistory(uid),
+        ]);
         if (userRef.current?.uid !== uid) return;
+        commitSweepHistory(history);
         commit(remote);
         setStatus('ready');
       } catch {
         if (userRef.current?.uid === uid) setStatus('loadFailed');
       }
     },
-    [commit]
+    [commit, commitSweepHistory]
   );
 
   useEffect(() => {
@@ -166,9 +216,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearTimeout(metaTimer.current);
       metaTimer.current = undefined;
       commit(createEmptyState());
+      commitSweepHistory([]);
+      clearExports();
       setStatus('signedOut');
     });
-  }, [commit, load]);
+  }, [commit, commitSweepHistory, load]);
 
   // Phones can close a background app at any time, so waiting changes are saved straight away.
   useEffect(() => {
@@ -185,10 +237,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const current = () => stateRef.current;
     const money = (n: number) => formatMoney(n, current().currency);
 
-    const finishSweep = (uid: string, result: SweepResult) => {
+    const finishSweep = (result: SweepResult) => {
       commit(result.state);
+      commitSweepHistory(result.history);
       saveMetaSoon();
-      void writeSweepHistory(uid, result.history);
+      if (userRef.current && !isPreview) void writeSweepHistory(userRef.current.uid, result.history);
       const { goal } = result;
       if (goal) save((id) => cloud.upsertGoalCloud(id, goal, true), 'Could not update your goal. Please try again.');
     };
@@ -198,13 +251,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (userRef.current) void load(userRef.current.uid);
       },
       signOut: async () => {
-        if (metaTimer.current !== undefined) {
+        const uid = userRef.current?.uid;
+        if (metaTimer.current !== undefined && uid && !isPreview) {
           clearTimeout(metaTimer.current);
           metaTimer.current = undefined;
-          const uid = userRef.current?.uid;
-          if (uid && !isPreview) await cloud.saveWorkspaceMeta(uid, current());
+          if (!(await savedInTime(cloud.saveWorkspaceMeta(uid, current())))) {
+            showToast('Your last change is not saved yet. Reconnect, or tap Sign out again to leave without it.');
+            return;
+          }
         }
-        await signOutOfGoogle();
+        try {
+          await signOutOfGoogle();
+        } catch {
+          showToast('Could not sign out. Please try again.');
+        }
       },
       quickSetup: (balance, savings, income) => {
         commit(applyQuickSetup(current(), balance, savings, income));
@@ -288,22 +348,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         commit({ ...current(), waiting: removeById(current().waiting, id) });
         save((uid) => cloud.deleteWaitingCloud(uid, id), 'Could not update your waiting list.');
       },
-      sweep: async () => {
-        const uid = userRef.current?.uid;
-        if (!uid) return;
-        const history = await readSweepHistory(uid);
-        const result = sweepUnused(current(), computeFinances(current()).remainingDailyAllowance, history);
+      sweep: () => {
+        const remaining = computeFinances(current()).remainingDailyAllowance;
+        const result = sweepUnused(current(), remaining, sweepHistoryRef.current);
         if (!result) return;
-        finishSweep(uid, result);
-        showToast(`Swept ${money(result.amount)} unused allowance into savings!`);
+        finishSweep(result);
+        showToast(`Moved ${money(result.amount)} of unused allowance into savings.`);
       },
-      undoSweep: async () => {
-        const uid = userRef.current?.uid;
-        if (!uid) return;
-        const result = revertSweep(current(), await readSweepHistory(uid));
+      undoSweep: () => {
+        const result = revertSweep(current(), sweepHistoryRef.current);
         if (!result) return;
-        finishSweep(uid, result);
-        showToast(`Reverted ${money(result.amount)} back to available balance.`);
+        finishSweep(result);
+        showToast(`Moved ${money(result.amount)} back to your spending balance.`);
       },
       toggleChallenge: (id) => {
         commit(toggleChallenge(current(), id));
@@ -326,6 +382,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!isPreview) await cloud.clearUserWorkspaceCloud(uid, empty);
           await Promise.all([writeSweepHistory(uid, []), writeBankLink(uid, null)]);
           commit(empty);
+          commitSweepHistory([]);
+          clearExports();
           setClearCount((count) => count + 1);
           showToast('Your account has been cleared.');
         } catch {
@@ -333,13 +391,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [commit, load, save, saveMetaNow, saveMetaSoon, showToast]);
+  }, [commit, commitSweepHistory, load, save, saveMetaNow, saveMetaSoon, showToast]);
 
-  const finances = useMemo(() => computeFinances(state), [state]);
-  const snapshot = useMemo(() => buildFinancialSnapshot(state), [state]);
+  // Both use today's date, so they are worked out again when the day changes.
+  const finances = useMemo(() => computeFinances(state), [state, today]);
+  const snapshot = useMemo(() => buildFinancialSnapshot(state), [state, today]);
+  const sweepable = getSweepable(finances.remainingDailyAllowance, sweepHistory, today);
   const value = useMemo<AppValue>(
-    () => ({ ...actions, status, user, isPreview, clearCount, state, finances, snapshot }),
-    [actions, status, user, clearCount, state, finances, snapshot]
+    () => ({ ...actions, status, user, isPreview, clearCount, state, finances, sweepable, snapshot }),
+    [actions, status, user, clearCount, state, finances, sweepable, snapshot]
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

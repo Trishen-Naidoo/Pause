@@ -1,7 +1,10 @@
+import { useHeaderHeight } from '@react-navigation/elements';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -54,15 +57,23 @@ export function Txt({ size = 14, weight = 'regular', color, muted = false, style
 
 export function Screen({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
+  const headerHeight = useHeaderHeight();
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.canvas }}
-      contentContainerStyle={styles.screen}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
+    // iOS moves the content through automaticallyAdjustKeyboardInsets, which Android does not have.
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      behavior="padding"
+      enabled={Platform.OS === 'android'}
+      keyboardVerticalOffset={headerHeight}
     >
-      {children}
-    </ScrollView>
+      <ScrollView
+        contentContainerStyle={styles.screen}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

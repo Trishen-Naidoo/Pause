@@ -1,37 +1,18 @@
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { Download, LogOut, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { exportTransactionsCSV } from '../../../shared/csv.ts';
-import { CURRENCIES, type PauseState } from '../../../shared/types.ts';
+import { CURRENCIES } from '../../../shared/types.ts';
 import { Segmented, type Option } from '../components/form';
 import { Button, Card, Divider, PageTitle, Row, Screen, SectionHeading, Txt } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
+import { shareTransactions } from '../services/csvExport';
 import { useTheme, type ThemeMode } from '../theme/ThemeContext';
 
 const THEME_OPTIONS: Option<ThemeMode>[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
-
-async function shareCSV(state: PauseState): Promise<void> {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-  const file = new File(Paths.cache, `pause-transactions-${state.currency.toLowerCase()}.csv`);
-  file.create({ overwrite: true });
-  try {
-    file.write(exportTransactionsCSV(state));
-    await Sharing.shareAsync(file.uri, {
-      mimeType: 'text/csv',
-      UTI: 'public.comma-separated-values-text',
-      dialogTitle: 'Export transactions',
-    });
-  } finally {
-    // The export holds private data, so it is not left on the phone.
-    file.delete();
-  }
-}
 
 function ClearData() {
   const { clearAll } = useApp();
@@ -84,7 +65,7 @@ export function SettingsScreen() {
   async function handleExport() {
     setExporting(true);
     try {
-      await shareCSV(state);
+      await shareTransactions(state);
     } catch {
       showToast('Could not export your transactions. Please try again.');
     } finally {
@@ -111,7 +92,7 @@ export function SettingsScreen() {
           label="Sign out"
           tone="outline"
           icon={LogOut}
-          onPress={() => void signOut().catch(() => showToast('Could not sign out. Check your connection and try again.'))}
+          onPress={() => void signOut()}
         />
       </Card>
       <Card>

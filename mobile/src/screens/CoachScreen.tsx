@@ -1,10 +1,10 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { MessageSquare, Plus, Send, Sparkles, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,7 +30,6 @@ const SUGGESTED_QUESTIONS = [
   'Give me a financial plan for the next 30 days.',
 ];
 const MAX_QUESTION_LENGTH = 800;
-const HEADER_HEIGHT = 56;
 
 function getWelcomeText(snapshot: FinancialSnapshotPayload): string {
   const money = (n: number) => formatMoney(n, snapshot.currency);
@@ -114,6 +113,7 @@ export function CoachScreen({ route }: BottomTabScreenProps<RootTabParams, 'Coac
   const { colors, mode } = useTheme();
   const { snapshot } = useApp();
   const chat = useCoachChats();
+  const headerHeight = useHeaderHeight();
   const [input, setInput] = useState('');
   const [listOpen, setListOpen] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -138,8 +138,8 @@ export function CoachScreen({ route }: BottomTabScreenProps<RootTabParams, 'Coac
   return (
     <KeyboardAvoidingView
       style={[styles.fill, { backgroundColor: colors.canvas }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={HEADER_HEIGHT}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       <Row style={styles.titleBar}>
         <Txt size={16} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>

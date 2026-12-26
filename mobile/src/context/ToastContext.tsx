@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Txt } from '../components/ui';
 import { useTheme } from '../theme/ThemeContext';
@@ -19,6 +19,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback<ShowToast>((next) => {
     clearTimeout(timer.current);
     setMessage(next);
+    // Android reads the message through accessibilityLiveRegion, which iOS does not have.
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(next);
     timer.current = setTimeout(() => setMessage(null), TOAST_MS);
   }, []);
 
