@@ -26,6 +26,10 @@
         "skippedSavingsTotal": { "type": "number" },
         "skippedCount": { "type": "number" },
         "onboardingCompleted": { "type": "boolean" },
+        "autoLogFixedIncome": { "type": "boolean" },
+        "paydayDay": { "type": "number" },
+        "lastAutoPaydayMonth": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^\\d{4}-\\d{2}$" },
+        "paydayTargetAccount": { "type": "string", "enum": ["personal", "savings", "emergency"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

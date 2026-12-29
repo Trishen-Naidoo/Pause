@@ -143,7 +143,7 @@ export function SettingsView({
             </select>
           </div>
 
-          <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex items-center justify-between gap-3">
+          <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-brand" />
@@ -209,21 +209,21 @@ export function SettingsView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="text-ink-secondary">Chat & Insights</span>
-            <span className="font-medium text-ink">{chatModel}</span>
+            <span className="font-medium text-ink sm:text-right break-all sm:break-normal">{chatModel}</span>
           </div>
-          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="text-ink-secondary">Pause Decision</span>
-            <span className="font-medium text-ink">{prismModel}</span>
+            <span className="font-medium text-ink sm:text-right break-all sm:break-normal">{prismModel}</span>
           </div>
-          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="text-ink-secondary">Voice In (STT)</span>
-            <span className="font-medium text-ink">{sttModel} · {dictateModel}</span>
+            <span className="font-medium text-ink sm:text-right break-all sm:break-normal">{sttModel} · {dictateModel}</span>
           </div>
-          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="text-ink-secondary">Voice Out (TTS)</span>
-            <span className="font-medium text-ink">{ttsModel}</span>
+            <span className="font-medium text-ink sm:text-right break-all sm:break-normal">{ttsModel}</span>
           </div>
         </div>
       </section>

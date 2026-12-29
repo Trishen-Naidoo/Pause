@@ -224,7 +224,7 @@ function ImportTransactionsCard({
                       key={opt.id}
                       type="button"
                       onClick={() => setExpenseAccount(opt.id)}
-                      className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                      className={`min-h-[32px] px-1.5 sm:px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
                         active
                           ? 'bg-emerald-brand border-emerald-brand text-white'
                           : 'bg-canvas border-line text-ink-secondary hover:border-emerald-brand hover:text-ink'
@@ -249,7 +249,7 @@ function ImportTransactionsCard({
             >
               {allSelected ? 'Deselect all' : 'Select all'}
             </button>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 disabled={selected.size === 0}
@@ -346,7 +346,7 @@ export function CoachActionCards({
                           key={opt.id}
                           type="button"
                           onClick={() => onSwitchDebitAccount(messageId, act, opt.id)}
-                          className={`min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                          className={`min-h-[34px] px-1.5 sm:px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
                             selected
                               ? 'bg-emerald-brand border-emerald-brand text-white'
                               : 'bg-canvas border-line text-ink-secondary hover:border-emerald-brand hover:text-ink'

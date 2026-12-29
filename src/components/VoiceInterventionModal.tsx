@@ -255,7 +255,7 @@ export function VoiceInterventionModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 p-5 border-b border-line bg-canvas/60">
+        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-line bg-canvas/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-2xl bg-emerald-soft text-emerald-brand inline-flex items-center justify-center shrink-0">
               <PhoneCall className="w-4 h-4" />
@@ -264,7 +264,7 @@ export function VoiceInterventionModal({
               <h2 className="font-display text-base font-bold text-ink truncate">
                 Live Pause Intervention
               </h2>
-              <p className="text-[11px] text-ink-muted truncate">
+              <p className="text-[11px] text-ink-muted line-clamp-2 sm:truncate">
                 {item} · {formatMoney(price, currency)} · Powered by {lastAttribution}
               </p>
             </div>
@@ -327,7 +327,7 @@ export function VoiceInterventionModal({
         </div>
 
         {/* Quick Decision Actions */}
-        <div className="px-5 pt-2 pb-3 flex flex-wrap gap-2 border-t border-line bg-canvas/40">
+        <div className="px-4 sm:px-5 pt-2 pb-3 flex flex-wrap gap-2 border-t border-line bg-canvas/40">
           <button
             type="button"
             onClick={() => {
@@ -390,7 +390,7 @@ export function VoiceInterventionModal({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={listening ? 'Listening...' : 'Tell the coach why you want it...'}
-            className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-canvas border border-line text-sm text-ink placeholder:text-ink-muted focus:border-emerald-brand"
+            className="flex-1 min-w-0 min-h-[42px] px-3 sm:px-3.5 rounded-xl bg-canvas border border-line text-sm text-ink placeholder:text-ink-muted focus:border-emerald-brand"
           />
           <button
             type="submit"

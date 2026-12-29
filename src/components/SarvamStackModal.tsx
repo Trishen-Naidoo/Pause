@@ -128,7 +128,7 @@ export function SarvamStackModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl bg-surface border border-line p-6 sm:p-7 space-y-6 shadow-2xl"
+        className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl bg-surface border border-line p-4 sm:p-7 space-y-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
@@ -224,7 +224,7 @@ export function SarvamStackModal({
 
         {/* Live 24-Hour Cooler Status */}
         <div className="space-y-2.5 pt-2 border-t border-line">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-brand" />
               <span>24-Hour Cooler Status</span>
@@ -243,7 +243,7 @@ export function SarvamStackModal({
                 return (
                   <div
                     key={w.id}
-                    className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-ink truncate">{w.item}</p>

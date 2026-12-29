@@ -13,7 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { CURRENCIES, type CurrencyCode, type DebitAccount } from '../../shared/types.ts';
-import { formatMoney, getCurrencySymbol } from '../../shared/finance.ts';
+import { formatMoney, formatOrdinalDay, getCurrencySymbol } from '../../shared/finance.ts';
 import { AppGuideContent } from './AppGuideContent.tsx';
 
 export interface OnboardingSetupPayload {
@@ -26,6 +26,9 @@ export interface OnboardingSetupPayload {
   personalPct: number;
   savingsPct: number;
   emergencyPct: number;
+  autoLogFixedIncome?: boolean;
+  paydayDay?: number;
+  paydayTargetAccount?: DebitAccount;
 }
 
 interface OnboardingSetupViewProps {
@@ -58,6 +61,7 @@ export function OnboardingSetupView({
   const [step, setStep] = useState<1 | 2>(1);
   const [currency, setCurrency] = useState<CurrencyCode>(initialCurrency);
   const [monthlyIncome, setMonthlyIncome] = useState('');
+  const [paydayDay, setPaydayDay] = useState('');
   const [spendingMoney, setSpendingMoney] = useState('');
   const [savingsMoney, setSavingsMoney] = useState('');
   const [emergencyFund, setEmergencyFund] = useState('');
@@ -121,6 +125,10 @@ export function OnboardingSetupView({
     setError(null);
     setSubmitting(true);
     try {
+      const parsedPayday =
+        paydayDay !== '' && Number.isFinite(Number(paydayDay))
+          ? Math.min(31, Math.max(1, Math.round(Number(paydayDay))))
+          : undefined;
       await onComplete({
         currency,
         monthlyIncome: incomeNum,
@@ -131,6 +139,9 @@ export function OnboardingSetupView({
         personalPct: splitEnabled ? pPct : noSplitTarget === 'personal' ? 100 : 0,
         savingsPct: splitEnabled ? sPct : noSplitTarget === 'savings' ? 100 : 0,
         emergencyPct: splitEnabled ? ePct : noSplitTarget === 'emergency' ? 100 : 0,
+        autoLogFixedIncome: parsedPayday !== undefined,
+        ...(parsedPayday !== undefined ? { paydayDay: parsedPayday } : {}),
+        paydayTargetAccount: noSplitTarget,
       });
     } catch {
       setError('Could not save your setup right now. Please try again.');
@@ -144,10 +155,10 @@ export function OnboardingSetupView({
     <div className="min-h-dvh bg-canvas text-ink flex flex-col">
       {/* Top minimal bar */}
       <header className="sticky top-0 z-20 h-14 sm:h-16 bg-surface/95 backdrop-blur-md border-b border-line">
-        <div className="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-xl font-bold tracking-tight text-ink">PAUSE</span>
-            <span className="text-xs font-medium text-ink-muted">
+        <div className="max-w-4xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-ink shrink-0">PAUSE</span>
+            <span className="text-xs font-medium text-ink-muted truncate">
               Step {step} of 2 · {step === 1 ? 'Get Started' : 'Quick Guide'}
             </span>
           </div>
@@ -249,6 +260,32 @@ export function OnboardingSetupView({
                       placeholder="0"
                       className="w-full min-h-[46px] pl-11 pr-3.5 rounded-xl bg-canvas border border-line text-sm font-medium text-ink tabular-nums focus:outline-none focus:border-emerald-brand"
                     />
+                  </div>
+                  <div className="mt-3 space-y-1">
+                    <label
+                      htmlFor="ob-payday-day"
+                      className="block text-xs font-medium text-ink-secondary"
+                    >
+                      Payday of the month (optional)
+                    </label>
+                    <select
+                      id="ob-payday-day"
+                      value={paydayDay}
+                      onChange={(e) => setPaydayDay(e.target.value)}
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-xs font-medium text-ink focus:outline-none focus:border-emerald-brand cursor-pointer"
+                    >
+                      <option value="">Skip for now (no auto-log)</option>
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                        <option key={day} value={String(day)}>
+                          {day === 31
+                            ? '31st (or last day of month)'
+                            : `Every ${formatOrdinalDay(day)} of the month`}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-ink-muted">
+                      Auto-logs &amp; splits ONLY your fixed monthly income on payday — never one-time income.
+                    </p>
                   </div>
                 </div>
 
@@ -477,7 +514,7 @@ export function OnboardingSetupView({
                     <div className="space-y-4">
                       {/* Personal Spending (%) */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
                           <label htmlFor="ob-pct-personal" className="text-sm font-medium text-ink">
                             Personal Spending (%)
                           </label>
@@ -525,7 +562,7 @@ export function OnboardingSetupView({
 
                       {/* Savings (%) */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
                           <label htmlFor="ob-pct-savings" className="text-sm font-medium text-ink">
                             Total savings account (%)
                           </label>
@@ -573,7 +610,7 @@ export function OnboardingSetupView({
 
                       {/* Emergency Fund (%) */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
                           <label htmlFor="ob-pct-emergency" className="text-sm font-medium text-ink">
                             Emergency Fund (%)
                           </label>

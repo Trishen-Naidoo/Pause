@@ -111,8 +111,8 @@ export function SubscriptionsView({
                 const days = daysUntilDate(sub.renewalDate);
                 return (
                   <li key={sub.id} className={`p-5 ${!sub.active ? 'opacity-60' : ''}`}>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
+                    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 sm:gap-4">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <h3 className="text-base font-semibold text-ink">{sub.name}</h3>
                           {reconsider && (
@@ -134,7 +134,7 @@ export function SubscriptionsView({
                           <p className="mt-1.5 text-xs text-ink-secondary">{sub.notes}</p>
                         )}
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="text-left sm:text-right shrink-0">
                         <p className="text-base font-bold text-ink tabular-nums">
                           {formatMoney(sub.monthlyCost, currency)}<span className="text-xs font-normal text-ink-muted">/mo</span>
                         </p>
@@ -187,7 +187,7 @@ export function SubscriptionsView({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="sub-cost" className="block text-xs font-medium text-ink-secondary mb-1">
                   Monthly ({currency})
@@ -217,7 +217,7 @@ export function SubscriptionsView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="sub-cat" className="block text-xs font-medium text-ink-secondary mb-1">
                   Category

@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { Plus, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, AlertTriangle, CalendarCheck } from 'lucide-react';
 import { getUiCopy } from '../../shared/i18n.ts';
 import type { AppLanguageCode } from '../../shared/languages.ts';
-import type { BudgetPlan, CurrencyCode, IncomeSource } from '../types.ts';
+import {
+  formatOrdinalDay,
+  getCurrentMonthKey,
+  getNextPaydayDateLabel,
+} from '../../shared/finance.ts';
+import type { BudgetPlan, CurrencyCode, DebitAccount, IncomeSource } from '../types.ts';
 import {
   computeAllocationSplitForTransaction,
   formatMoney,
@@ -18,6 +23,7 @@ interface BudgetPlannerViewProps {
   finances: ComputedFinances;
   currency: CurrencyCode;
   onChangeBudget: (next: BudgetPlan) => void;
+  onLogPaydayNow?: () => void;
   language?: AppLanguageCode;
 }
 
@@ -32,6 +38,7 @@ export function BudgetPlannerView({
   finances,
   currency,
   onChangeBudget,
+  onLogPaydayNow,
   language = 'en-IN',
 }: BudgetPlannerViewProps) {
   const [newSourceName, setNewSourceName] = useState('');
@@ -225,6 +232,174 @@ export function BudgetPlannerView({
         </div>
       </section>
 
+      {/* Auto-log fixed recurring monthly income on payday */}
+      {(() => {
+        const autoOn = Boolean(budget.autoLogFixedIncome);
+        const currentMonthKey = getCurrentMonthKey();
+        const paydayDay =
+          typeof budget.paydayDay === 'number' && budget.paydayDay >= 1 && budget.paydayDay <= 31
+            ? Math.round(budget.paydayDay)
+            : 1;
+        const alreadyLoggedThisMonth =
+          budget.lastAutoPaydayMonth === currentMonthKey ||
+          finances.monthTransactions.some((tx) => tx.id === `auto-salary-${currentMonthKey}`);
+        const targetAccount: DebitAccount = budget.paydayTargetAccount ?? 'personal';
+        const nextPaydayLabel = getNextPaydayDateLabel(paydayDay, budget.lastAutoPaydayMonth);
+
+        return (
+          <section className="rounded-2xl bg-surface border border-line p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl bg-emerald-soft text-emerald-text inline-flex items-center justify-center shrink-0 mt-0.5">
+                  <CalendarCheck className="w-4 h-4" />
+                </span>
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Auto-log fixed income on payday</h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Automatically logs and {budget.splitMonthlyIncome ? 'splits' : 'adds'} your fixed monthly income once every month on payday.{' '}
+                    <strong className="text-ink-secondary">ONLY for fixed recurring monthly income</strong> — one-time income is never repeated.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-muted shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onChangeBudget({ ...budget, autoLogFixedIncome: false })}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    !autoOn ? 'bg-surface text-ink shadow-sm' : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  Off
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeBudget({
+                      ...budget,
+                      autoLogFixedIncome: true,
+                      paydayDay: budget.paydayDay ?? 1,
+                    })
+                  }
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    autoOn ? 'bg-emerald-brand text-white shadow-sm' : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  On
+                </button>
+              </div>
+            </div>
+
+            {autoOn && (
+              <div className="pt-3 border-t border-line space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label htmlFor="bp-payday-day" className="block text-xs font-medium text-ink-secondary">
+                      Payday of the month
+                    </label>
+                    <select
+                      id="bp-payday-day"
+                      value={paydayDay}
+                      onChange={(e) =>
+                        onChangeBudget({
+                          ...budget,
+                          paydayDay: Math.min(31, Math.max(1, Math.round(Number(e.target.value)))),
+                        })
+                      }
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-canvas border border-line text-sm font-medium text-ink cursor-pointer"
+                    >
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                        <option key={day} value={day}>
+                          {day === 31 ? '31st (or last day of month)' : `Every ${formatOrdinalDay(day)} of the month`}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex flex-wrap gap-1.5">
+                      {([
+                        { day: 1, label: '1st' },
+                        { day: 15, label: '15th' },
+                        { day: 25, label: '25th' },
+                        { day: 31, label: 'Last day' },
+                      ] as const).map((chip) => (
+                        <button
+                          key={chip.day}
+                          type="button"
+                          onClick={() => onChangeBudget({ ...budget, paydayDay: chip.day })}
+                          className={`min-h-[30px] px-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                            paydayDay === chip.day
+                              ? 'border-emerald-brand bg-emerald-soft text-emerald-text'
+                              : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {!budget.splitMonthlyIncome && (
+                    <div className="space-y-2">
+                      <label htmlFor="bp-payday-target" className="block text-xs font-medium text-ink-secondary">
+                        Destination account (since Split is off)
+                      </label>
+                      <select
+                        id="bp-payday-target"
+                        value={targetAccount}
+                        onChange={(e) =>
+                          onChangeBudget({
+                            ...budget,
+                            paydayTargetAccount: e.target.value as DebitAccount,
+                          })
+                        }
+                        className="w-full min-h-[42px] px-3.5 rounded-xl bg-canvas border border-line text-sm font-medium text-ink cursor-pointer"
+                      >
+                        <option value="personal">Personal spending (100%)</option>
+                        <option value="savings">Total savings account (100%)</option>
+                        <option value="emergency">Emergency funds (100%)</option>
+                      </select>
+                      <p className="text-[11px] text-ink-muted">
+                        Turn on Split below to divide payday across all three accounts automatically.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    {budget.monthlyIncome <= 0 ? (
+                      <p className="text-amber-text font-medium">
+                        Enter your Planned monthly income above so payday knows how much to log.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="text-ink font-medium tabular-nums">
+                          {alreadyLoggedThisMonth
+                            ? `Already logged for ${currentMonthKey} (${formatMoney(budget.monthlyIncome, currency)})`
+                            : `Next scheduled auto-log: ${nextPaydayLabel} (${formatMoney(budget.monthlyIncome, currency)})`}
+                        </p>
+                        <p className="text-ink-muted">
+                          {alreadyLoggedThisMonth
+                            ? `Next payday: ${nextPaydayLabel} · Won’t double-count in Dashboard Monthly income.`
+                            : `Balances credit automatically on payday (short months use their last day).`}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  {budget.monthlyIncome > 0 && !alreadyLoggedThisMonth && onLogPaydayNow && (
+                    <button
+                      type="button"
+                      onClick={onLogPaydayNow}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-emerald-brand hover:bg-emerald-hover text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                    >
+                      Log now for this month
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
       {/* Over-budget warnings */}
       {finances.overBudgetWarnings.length > 0 && (
         <div className="rounded-2xl bg-crimson-soft border border-crimson-brand/30 p-4 space-y-2">
@@ -346,7 +521,7 @@ export function BudgetPlannerView({
                     className="pause-slider"
                   />
                   {r.actual !== undefined && (
-                    <div className="flex items-center justify-between text-xs tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums">
                       <span className={isOver ? 'text-crimson-brand font-medium' : 'text-ink-muted'}>
                         Actual spent: {formatMoney(r.actual, currency)} ({actualRatio}%)
                       </span>
@@ -500,14 +675,14 @@ export function BudgetPlannerView({
                 </ResponsiveContainer>
               )}
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               {pieData.map((d) => (
-                <div key={d.name} className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-ink-secondary truncate">
+                <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-ink-secondary min-w-0 truncate">
                     <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: d.color }} aria-hidden="true" />
-                    {d.name}
+                    <span className="truncate">{d.name}</span>
                   </span>
-                  <span className="font-semibold text-ink tabular-nums">{formatMoney(d.value, currency)}</span>
+                  <span className="font-semibold text-ink tabular-nums shrink-0">{formatMoney(d.value, currency)}</span>
                 </div>
               ))}
             </div>
@@ -562,12 +737,12 @@ export function BudgetPlannerView({
                   className="min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-sm text-ink tabular-nums"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <select
                   aria-label="Income frequency"
                   value={newSourceFreq}
                   onChange={(e) => setNewSourceFreq(e.target.value as 'monthly' | 'irregular')}
-                  className="min-h-[38px] px-3 rounded-xl bg-canvas border border-line text-xs text-ink"
+                  className="min-h-[38px] min-w-0 flex-1 sm:flex-none px-3 rounded-xl bg-canvas border border-line text-xs text-ink"
                 >
                   <option value="monthly">Regular monthly</option>
                   <option value="irregular">Irregular / freelance</option>

@@ -51,6 +51,7 @@ service cloud.firestore {
           'splitMonthlyIncome', 'savingsPct', 'essentialsPct', 'personalPct', 'emergencyPct',
           'allowanceRollover', 'allowanceMode', 'customAllowanceAmount', 'sweptToSavings', 'streakDays',
           'lastCheckInDate', 'skippedSavingsTotal', 'skippedCount', 'onboardingCompleted',
+          'autoLogFixedIncome', 'paydayDay', 'lastAutoPaydayMonth', 'paydayTargetAccount',
           'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
@@ -74,6 +75,10 @@ service cloud.firestore {
         && isNumRange(data.skippedSavingsTotal, 0, 100000000)
         && isNumRange(data.skippedCount, 0, 100000)
         && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('autoLogFixedIncome' in data) || data.autoLogFixedIncome is bool)
+        && (!('paydayDay' in data) || isNumRange(data.paydayDay, 1, 31))
+        && (!('lastAutoPaydayMonth' in data) || (data.lastAutoPaydayMonth is string && data.lastAutoPaydayMonth.size() == 7 && data.lastAutoPaydayMonth.matches('^\\d{4}-\\d{2}$')))
+        && (!('paydayTargetAccount' in data) || (data.paydayTargetAccount is string && data.paydayTargetAccount in ['personal', 'savings', 'emergency']))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -182,6 +187,7 @@ service cloud.firestore {
             'splitMonthlyIncome', 'savingsPct', 'essentialsPct', 'personalPct', 'emergencyPct',
             'allowanceRollover', 'allowanceMode', 'customAllowanceAmount', 'sweptToSavings', 'streakDays',
             'lastCheckInDate', 'skippedSavingsTotal', 'skippedCount', 'onboardingCompleted',
+            'autoLogFixedIncome', 'paydayDay', 'lastAutoPaydayMonth', 'paydayTargetAccount',
             'updatedAt'
           ])
         );

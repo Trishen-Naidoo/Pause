@@ -57,6 +57,28 @@ export function loadJudgeWorkspaceState(): PauseState {
         splitMonthlyIncome:
           typeof parsed.budget.splitMonthlyIncome === 'boolean' ? parsed.budget.splitMonthlyIncome : false,
         incomeSources: Array.isArray(parsed.budget.incomeSources) ? parsed.budget.incomeSources : [],
+        autoLogFixedIncome:
+          typeof parsed.budget.autoLogFixedIncome === 'boolean'
+            ? parsed.budget.autoLogFixedIncome
+            : undefined,
+        paydayDay:
+          typeof parsed.budget.paydayDay === 'number' &&
+          Number.isFinite(parsed.budget.paydayDay) &&
+          parsed.budget.paydayDay >= 1 &&
+          parsed.budget.paydayDay <= 31
+            ? Math.round(parsed.budget.paydayDay)
+            : undefined,
+        lastAutoPaydayMonth:
+          typeof parsed.budget.lastAutoPaydayMonth === 'string' &&
+          /^\d{4}-\d{2}$/.test(parsed.budget.lastAutoPaydayMonth)
+            ? parsed.budget.lastAutoPaydayMonth
+            : undefined,
+        paydayTargetAccount:
+          parsed.budget.paydayTargetAccount === 'personal' ||
+          parsed.budget.paydayTargetAccount === 'savings' ||
+          parsed.budget.paydayTargetAccount === 'emergency'
+            ? parsed.budget.paydayTargetAccount
+            : undefined,
       },
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],

@@ -612,10 +612,10 @@ export function DashboardView({
       {/* Row 2: Daily Allowance + AI Financial Insight Card */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.35fr] gap-5 items-stretch">
         {/* Daily Spending Allowance */}
-        <section className="rounded-2xl bg-surface border border-line p-6 flex flex-col justify-between">
+        <section className="rounded-2xl bg-surface border border-line p-4 sm:p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between gap-4">
-              <div>
+            <div className="flex items-start justify-between gap-3 sm:gap-4">
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-ink">{d.dailyAllowance}</h2>
                 <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
                   {finances.allowanceMode === 'weekly'
@@ -719,9 +719,9 @@ export function DashboardView({
               </div>
             )}
 
-            <div className="mt-5 flex items-baseline gap-2.5">
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <span
-                className={`font-display text-4xl font-bold tracking-tight tabular-nums ${
+                className={`font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums ${
                   finances.remainingDailyAllowance < 0 ? 'text-crimson-brand' : 'text-ink'
                 }`}
               >
@@ -739,22 +739,22 @@ export function DashboardView({
               />
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 text-center pt-4 border-t border-line">
-              <div>
-                <p className="text-xs text-ink-muted">Today’s limit</p>
-                <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">
+            <div className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-3 text-center pt-4 border-t border-line">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-xs text-ink-muted">Today’s limit</p>
+                <p className="mt-0.5 text-xs sm:text-sm font-semibold text-ink tabular-nums break-words">
                   {formatMoney(finances.dailyAllowance, cur)}
                 </p>
               </div>
-              <div className="border-x border-line px-1">
-                <p className="text-xs text-ink-muted">Spent today</p>
-                <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">
+              <div className="border-x border-line px-1 min-w-0">
+                <p className="text-[10px] sm:text-xs text-ink-muted">Spent today</p>
+                <p className="mt-0.5 text-xs sm:text-sm font-semibold text-ink tabular-nums break-words">
                   {formatMoney(finances.spentToday, cur)}
                 </p>
               </div>
-              <div>
-                <p className="text-xs text-ink-muted">Saved pauses</p>
-                <p className="mt-0.5 text-sm font-semibold text-emerald-brand tabular-nums">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-xs text-ink-muted">Saved pauses</p>
+                <p className="mt-0.5 text-xs sm:text-sm font-semibold text-emerald-brand tabular-nums break-words">
                   {formatMoney(state.gamification.skippedSavingsTotal, cur)}
                 </p>
               </div>
@@ -953,13 +953,13 @@ export function DashboardView({
         </section>
 
         {/* AI Financial Insights Card */}
-        <section className="rounded-2xl bg-surface border border-line p-6 flex flex-col">
-          <div className="flex items-start justify-between gap-4 pb-4 border-b border-line">
-            <div className="flex items-center gap-2.5">
+        <section className="rounded-2xl bg-surface border border-line p-4 sm:p-6 flex flex-col">
+          <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 sm:gap-4 pb-4 border-b border-line">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-emerald-soft text-emerald-brand flex items-center justify-center shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-ink">{d.aiInsights}</h2>
                 <p className="text-xs text-ink-muted">
                   {d.insightsSub}
@@ -1045,7 +1045,7 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-line flex items-center justify-between">
+          <div className="mt-4 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-ink-muted">
               Ask follow-up questions with your real data
             </span>
@@ -1062,13 +1062,13 @@ export function DashboardView({
 
       {/* Row 3: Monthly Spending Chart + Category Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-stretch">
-        <section className="rounded-2xl bg-surface border border-line p-6">
-          <div className="flex items-center justify-between gap-4 mb-5">
-            <div>
+        <section className="rounded-2xl bg-surface border border-line p-4 sm:p-6">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4 mb-5">
+            <div className="min-w-0">
               <h2 className="text-base font-semibold text-ink">{d.incomeVsExpenses}</h2>
               <p className="text-xs text-ink-muted">Monthly comparison in {cur}</p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-ink-secondary">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-ink-secondary shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-brand" aria-hidden="true" />
                 Income
@@ -1244,9 +1244,9 @@ export function DashboardView({
         {/* Gamification Card */}
         <section className="rounded-2xl bg-surface border border-line p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-4">
               <h2 className="text-base font-semibold text-ink">{d.savingsMomentum}</h2>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-text tabular-nums">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-text tabular-nums shrink-0">
                 <Trophy className="w-3.5 h-3.5" />
                 Score {finances.monthlySavingsScore}/100
               </span>

@@ -50,6 +50,10 @@ const WORKSPACE_KEYS = new Set([
   'skippedSavingsTotal',
   'skippedCount',
   'onboardingCompleted',
+  'autoLogFixedIncome',
+  'paydayDay',
+  'lastAutoPaydayMonth',
+  'paydayTargetAccount',
   'createdAt',
   'updatedAt',
 ]);
@@ -59,6 +63,10 @@ const OPTIONAL_WORKSPACE_KEYS = new Set([
   'allowanceMode',
   'customAllowanceAmount',
   'onboardingCompleted',
+  'autoLogFixedIncome',
+  'paydayDay',
+  'lastAutoPaydayMonth',
+  'paydayTargetAccount',
 ]);
 
 function hasValidWorkspaceShape(data: Record<string, unknown>, uid: string): boolean {
@@ -92,7 +100,24 @@ function safeDate(s: unknown, fallback: string): string {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback;
 }
 
+function safeMonthKey(s: unknown): string | undefined {
+  return typeof s === 'string' && /^\d{4}-\d{2}$/.test(s) ? s : undefined;
+}
+
+function safePaydayDay(val: unknown): number | undefined {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
+  const rounded = Math.round(val);
+  return rounded >= 1 && rounded <= 31 ? rounded : undefined;
+}
+
+function safeDebitAccount(val: unknown): PauseState['budget']['paydayTargetAccount'] {
+  return val === 'personal' || val === 'savings' || val === 'emergency' ? val : undefined;
+}
+
 function toWorkspacePayload(uid: string, state: PauseState) {
+  const paydayDay = safePaydayDay(state.budget.paydayDay);
+  const lastAutoPaydayMonth = safeMonthKey(state.budget.lastAutoPaydayMonth);
+  const paydayTargetAccount = safeDebitAccount(state.budget.paydayTargetAccount);
   return {
     ownerId: uid,
     currency: safeCurrency(state.currency),
@@ -118,6 +143,10 @@ function toWorkspacePayload(uid: string, state: PauseState) {
     skippedSavingsTotal: clamp(state.gamification.skippedSavingsTotal, 0, 100_000_000),
     skippedCount: clamp(state.gamification.skippedCount, 0, 100_000),
     onboardingCompleted: Boolean(state.onboardingCompleted),
+    autoLogFixedIncome: Boolean(state.budget.autoLogFixedIncome),
+    ...(paydayDay !== undefined ? { paydayDay } : {}),
+    ...(lastAutoPaydayMonth ? { lastAutoPaydayMonth } : {}),
+    ...(paydayTargetAccount ? { paydayTargetAccount } : {}),
   };
 }
 
@@ -166,10 +195,75 @@ function writeEmergencyFallback(uid: string, amount: number): void {
   }
 }
 
-function stripNewOptionalFields<T extends Record<string, unknown>>(obj: T): Omit<T, 'startingEmergency' | 'onboardingCompleted'> {
+interface PaydayFallback {
+  autoLogFixedIncome?: boolean;
+  paydayDay?: number;
+  lastAutoPaydayMonth?: string;
+  paydayTargetAccount?: PauseState['budget']['paydayTargetAccount'];
+}
+
+function readPaydayFallback(uid: string): PaydayFallback {
+  try {
+    const raw = localStorage.getItem(`pause_payday_settings_${uid}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const paydayDay = safePaydayDay(parsed.paydayDay);
+    const lastAutoPaydayMonth = safeMonthKey(parsed.lastAutoPaydayMonth);
+    const paydayTargetAccount = safeDebitAccount(parsed.paydayTargetAccount);
+    return {
+      ...(typeof parsed.autoLogFixedIncome === 'boolean'
+        ? { autoLogFixedIncome: parsed.autoLogFixedIncome }
+        : {}),
+      ...(paydayDay !== undefined ? { paydayDay } : {}),
+      ...(lastAutoPaydayMonth ? { lastAutoPaydayMonth } : {}),
+      ...(paydayTargetAccount ? { paydayTargetAccount } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writePaydayFallback(uid: string, settings: PaydayFallback): void {
+  try {
+    const clean: PaydayFallback = {
+      ...(typeof settings.autoLogFixedIncome === 'boolean'
+        ? { autoLogFixedIncome: settings.autoLogFixedIncome }
+        : {}),
+      ...(safePaydayDay(settings.paydayDay) !== undefined
+        ? { paydayDay: safePaydayDay(settings.paydayDay) }
+        : {}),
+      ...(safeMonthKey(settings.lastAutoPaydayMonth)
+        ? { lastAutoPaydayMonth: safeMonthKey(settings.lastAutoPaydayMonth) }
+        : {}),
+      ...(safeDebitAccount(settings.paydayTargetAccount)
+        ? { paydayTargetAccount: safeDebitAccount(settings.paydayTargetAccount) }
+        : {}),
+    };
+    localStorage.setItem(`pause_payday_settings_${uid}`, JSON.stringify(clean));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function stripNewOptionalFields<T extends Record<string, unknown>>(
+  obj: T
+): Omit<
+  T,
+  | 'startingEmergency'
+  | 'onboardingCompleted'
+  | 'autoLogFixedIncome'
+  | 'paydayDay'
+  | 'lastAutoPaydayMonth'
+  | 'paydayTargetAccount'
+> {
   const copy = { ...obj };
   delete copy.startingEmergency;
   delete copy.onboardingCompleted;
+  delete copy.autoLogFixedIncome;
+  delete copy.paydayDay;
+  delete copy.lastAutoPaydayMonth;
+  delete copy.paydayTargetAccount;
   return copy;
 }
 
@@ -195,12 +289,14 @@ export async function loadOrCreateUserWorkspace(uid: string): Promise<PauseState
           updatedAt: serverTimestamp(),
         });
       }
+      const paydayFallback = readPaydayFallback(uid);
       return {
         ...base,
         onboardingCompleted: readOnboardingFallback(uid),
         budget: {
           ...base.budget,
           startingEmergency: readEmergencyFallback(uid),
+          ...paydayFallback,
         },
       };
     }
@@ -308,6 +404,17 @@ export async function loadOrCreateUserWorkspace(uid: string): Promise<PauseState
         ? d.onboardingCompleted || readOnboardingFallback(uid)
         : hasExistingData || readOnboardingFallback(uid);
 
+    const paydayFallback = readPaydayFallback(uid);
+    const autoLogFixedIncome =
+      typeof d.autoLogFixedIncome === 'boolean'
+        ? d.autoLogFixedIncome
+        : paydayFallback.autoLogFixedIncome;
+    const paydayDay = safePaydayDay(d.paydayDay) ?? paydayFallback.paydayDay;
+    const lastAutoPaydayMonth =
+      safeMonthKey(d.lastAutoPaydayMonth) ?? paydayFallback.lastAutoPaydayMonth;
+    const paydayTargetAccount =
+      safeDebitAccount(d.paydayTargetAccount) ?? paydayFallback.paydayTargetAccount;
+
     const hydrated: PauseState = {
       currency: safeCurrency(d.currency),
       isDemoMode: false,
@@ -330,6 +437,10 @@ export async function loadOrCreateUserWorkspace(uid: string): Promise<PauseState
           d.allowanceMode === 'weekly' || d.allowanceMode === 'daily' ? d.allowanceMode : 'auto',
         customAllowanceAmount: clamp(Number(d.customAllowanceAmount ?? 0), 0, 100_000_000),
         sweptToSavings: clamp(Number(d.sweptToSavings), 0, 100_000_000),
+        ...(typeof autoLogFixedIncome === 'boolean' ? { autoLogFixedIncome } : {}),
+        ...(paydayDay !== undefined ? { paydayDay } : {}),
+        ...(lastAutoPaydayMonth ? { lastAutoPaydayMonth } : {}),
+        ...(paydayTargetAccount ? { paydayTargetAccount } : {}),
       },
       transactions,
       goals,
@@ -375,6 +486,9 @@ export async function loadOrCreateUserWorkspace(uid: string): Promise<PauseState
 
 export async function saveWorkspaceMeta(uid: string, state: PauseState): Promise<void> {
   const userRef = doc(db, 'users', uid);
+  const paydayDay = safePaydayDay(state.budget.paydayDay);
+  const lastAutoPaydayMonth = safeMonthKey(state.budget.lastAutoPaydayMonth);
+  const paydayTargetAccount = safeDebitAccount(state.budget.paydayTargetAccount);
   const payload = {
     currency: safeCurrency(state.currency),
     isDemoMode: false,
@@ -399,10 +513,20 @@ export async function saveWorkspaceMeta(uid: string, state: PauseState): Promise
     skippedSavingsTotal: clamp(state.gamification.skippedSavingsTotal, 0, 100_000_000),
     skippedCount: clamp(state.gamification.skippedCount, 0, 100_000),
     onboardingCompleted: Boolean(state.onboardingCompleted),
+    autoLogFixedIncome: Boolean(state.budget.autoLogFixedIncome),
+    paydayDay: paydayDay !== undefined ? paydayDay : deleteField(),
+    lastAutoPaydayMonth: lastAutoPaydayMonth ? lastAutoPaydayMonth : deleteField(),
+    paydayTargetAccount: paydayTargetAccount ? paydayTargetAccount : deleteField(),
     updatedAt: serverTimestamp(),
   };
 
   writeEmergencyFallback(uid, payload.startingEmergency);
+  writePaydayFallback(uid, {
+    autoLogFixedIncome: payload.autoLogFixedIncome,
+    paydayDay,
+    lastAutoPaydayMonth,
+    paydayTargetAccount,
+  });
   if (payload.onboardingCompleted) {
     writeOnboardingFallback(uid, true);
   }
@@ -1044,6 +1168,7 @@ export async function clearUserWorkspaceCloud(
   waitIds: string[]
 ): Promise<void> {
   writeEmergencyFallback(uid, 0);
+  writePaydayFallback(uid, { autoLogFixedIncome: false });
   writeOnboardingFallback(uid, emptyState.onboardingCompleted !== false);
   const resetPayload = {
     currency: emptyState.currency,
@@ -1066,6 +1191,10 @@ export async function clearUserWorkspaceCloud(
     skippedSavingsTotal: 0,
     skippedCount: 0,
     onboardingCompleted: emptyState.onboardingCompleted !== false,
+    autoLogFixedIncome: false,
+    paydayDay: deleteField(),
+    lastAutoPaydayMonth: deleteField(),
+    paydayTargetAccount: deleteField(),
     updatedAt: serverTimestamp(),
   };
 

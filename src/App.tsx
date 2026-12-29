@@ -50,10 +50,17 @@ import type {
 } from '../shared/types.ts';
 import { createEmptyState } from '../shared/emptyState.ts';
 import {
+  applyRecurringIncomeDeltaToBudget,
+  buildAutoFixedIncomeTransaction,
   buildFinancialSnapshot,
   computeFinances,
   formatMoney,
+  getCurrentMonthKey,
+  getRecurringIncomeDelta,
   getTodayISO,
+  isAutoFixedIncomeTx,
+  isPlannedSyncedMonthlyTx,
+  shouldAutoLogFixedIncome,
 } from '../shared/finance.ts';
 import {
   addWaitingCloud,
@@ -158,6 +165,7 @@ export default function App() {
   const toastRef = useRef<number | null>(null);
   const metaTimerRef = useRef<number | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
+  const autoPaydayFiredRef = useRef<string | null>(null);
 
   const isJudgeMode = Boolean(judgeUser);
   const activeUid = judgeUser?.uid ?? user?.uid ?? null;
@@ -283,6 +291,94 @@ export default function App() {
   const finances = useMemo(() => computeFinances(state), [state]);
   const snapshot = useMemo(() => buildFinancialSnapshot(state), [state]);
 
+  // Automatically log & split ONLY fixed recurring monthly income once per month on payday.
+  useEffect(() => {
+    if (!state.onboardingCompleted) return;
+    if (!activeUid) return;
+    if (!isJudgeMode && hydratedUidRef.current !== activeUid) return;
+
+    const autoTx = shouldAutoLogFixedIncome(state);
+    if (!autoTx) return;
+
+    const fireKey = `${activeUid}:${autoTx.id}`;
+    if (autoPaydayFiredRef.current === fireKey) return;
+    autoPaydayFiredRef.current = fireKey;
+
+    const monthKey = getCurrentMonthKey();
+    const nextState: PauseState = {
+      ...state,
+      transactions: [autoTx, ...state.transactions.filter((t) => t.id !== autoTx.id)],
+      budget: {
+        ...state.budget,
+        lastAutoPaydayMonth: monthKey,
+      },
+      updatedAt: Date.now(),
+    };
+
+    setState(nextState);
+    if (isJudgeMode) {
+      saveJudgeWorkspaceState(nextState);
+    } else if (user?.uid && hydratedUidRef.current === user.uid) {
+      if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
+      void upsertTransactionCloud(user.uid, autoTx, false).catch(() => {
+        showToast('Could not sync payday income to your account.');
+      });
+      void saveWorkspaceMeta(user.uid, nextState).catch(() => {
+        // Fallback already saved locally in firestoreSync.ts
+      });
+    }
+
+    showToast(
+      `Fixed monthly income (${formatMoney(autoTx.amount, state.currency)}) auto-logged and ${
+        state.budget.splitMonthlyIncome ? 'split' : 'added'
+      } for payday.`
+    );
+  }, [activeUid, isJudgeMode, state, user?.uid]);
+
+  function handleLogPaydayNow() {
+    const monthKey = getCurrentMonthKey();
+    if (state.transactions.some((t) => t.id === `auto-salary-${monthKey}`)) {
+      showToast(`Fixed monthly income is already logged for ${monthKey}.`);
+      return;
+    }
+    const tx = buildAutoFixedIncomeTransaction(state.budget, monthKey);
+    if (!tx) {
+      showToast('Enter a fixed monthly income amount first.');
+      return;
+    }
+
+    const nextState: PauseState = {
+      ...state,
+      transactions: [tx, ...state.transactions],
+      budget: {
+        ...state.budget,
+        lastAutoPaydayMonth: monthKey,
+      },
+      updatedAt: Date.now(),
+    };
+
+    setState(nextState);
+    if (activeUid) {
+      autoPaydayFiredRef.current = `${activeUid}:${tx.id}`;
+    }
+
+    if (isJudgeMode) {
+      saveJudgeWorkspaceState(nextState);
+    } else if (user?.uid && hydratedUidRef.current === user.uid) {
+      if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
+      void upsertTransactionCloud(user.uid, tx, false).catch(() => {
+        showToast('Could not sync payday income to your account.');
+      });
+      void saveWorkspaceMeta(user.uid, nextState).catch(() => {});
+    }
+
+    showToast(
+      `Fixed monthly income (${formatMoney(tx.amount, state.currency)}) logged and ${
+        state.budget.splitMonthlyIncome ? 'split' : 'added'
+      } for ${monthKey}.`
+    );
+  }
+
   // Handlers
   function handleQuickSetup(options: {
     startingBalance: number;
@@ -368,6 +464,9 @@ export default function App() {
           cleanIncome > 0
             ? [{ id: 'inc-main', name: 'Monthly income', amount: cleanIncome, frequency: 'monthly' }]
             : [],
+        autoLogFixedIncome: Boolean(payload.autoLogFixedIncome),
+        ...(typeof payload.paydayDay === 'number' ? { paydayDay: payload.paydayDay } : {}),
+        ...(payload.paydayTargetAccount ? { paydayTargetAccount: payload.paydayTargetAccount } : {}),
       },
       updatedAt: Date.now(),
     };
@@ -385,33 +484,112 @@ export default function App() {
   }
 
   function handleSaveTransaction(tx: Transaction, isEdit: boolean) {
-    updateState((prev) => {
-      const list = isEdit
-        ? prev.transactions.map((t) => (t.id === tx.id ? tx : t))
-        : [tx, ...prev.transactions];
-      return { ...prev, transactions: list };
-    });
-    showToast(isEdit ? 'Transaction updated.' : `${tx.type === 'income' ? 'Income' : 'Expense'} added.`);
-    if (user?.uid && hydratedUidRef.current === user.uid) {
-      void upsertTransactionCloud(user.uid, tx, isEdit).catch(() =>
-        showToast('Could not sync transaction to your account.')
+    const prevTx = isEdit ? state.transactions.find((t) => t.id === tx.id) : undefined;
+    // Promote legacy/one-time tx IDs to tx-rec-* when switched to recurring monthly income so
+    // computeFinances recognizes it as already included in Planned monthly income (zero double-count).
+    const shouldPromoteToRecId =
+      isEdit &&
+      tx.type === 'income' &&
+      tx.incomeFrequency === 'monthly' &&
+      !isAutoFixedIncomeTx(tx) &&
+      !isPlannedSyncedMonthlyTx(tx);
+    const savedTx: Transaction = shouldPromoteToRecId
+      ? {
+          ...tx,
+          id: `tx-rec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        }
+      : tx;
+    const recurringDelta = getRecurringIncomeDelta(prevTx, savedTx);
+    const nextBudget =
+      recurringDelta !== 0
+        ? applyRecurringIncomeDeltaToBudget(state.budget, recurringDelta)
+        : state.budget;
+
+    const nextState: PauseState = {
+      ...state,
+      budget: nextBudget,
+      transactions: isEdit
+        ? state.transactions.map((t) => (t.id === tx.id ? savedTx : t))
+        : [savedTx, ...state.transactions],
+      updatedAt: Date.now(),
+    };
+
+    setState(nextState);
+    if (isJudgeMode) {
+      saveJudgeWorkspaceState(nextState);
+    } else if (user?.uid && hydratedUidRef.current === user.uid) {
+      if (shouldPromoteToRecId && prevTx) {
+        void deleteTransactionCloud(user.uid, prevTx.id).catch(() => {});
+        void upsertTransactionCloud(user.uid, savedTx, false).catch(() =>
+          showToast('Could not sync transaction to your account.')
+        );
+      } else {
+        void upsertTransactionCloud(user.uid, savedTx, isEdit).catch(() =>
+          showToast('Could not sync transaction to your account.')
+        );
+      }
+      if (recurringDelta !== 0) {
+        if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
+        void saveWorkspaceMeta(user.uid, nextState).catch(() => {
+          showToast('Could not sync Planned monthly income to your account.');
+        });
+      }
+    }
+
+    if (recurringDelta !== 0) {
+      showToast(
+        `${isEdit ? 'Transaction updated' : 'Recurring income added'} · Planned monthly income is now ${formatMoney(
+          nextBudget.monthlyIncome,
+          state.currency
+        )}.`
       );
+    } else {
+      showToast(isEdit ? 'Transaction updated.' : `${savedTx.type === 'income' ? 'Income' : 'Expense'} added.`);
     }
   }
 
   function handleDeleteTransaction(id: string) {
-    updateState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== id),
-    }));
-    showToast('Transaction removed.');
+    const target = state.transactions.find((t) => t.id === id);
+    const recurringDelta = getRecurringIncomeDelta(target, undefined);
+    const nextBudget =
+      recurringDelta !== 0
+        ? applyRecurringIncomeDeltaToBudget(state.budget, recurringDelta)
+        : state.budget;
+
+    const nextState: PauseState = {
+      ...state,
+      budget: nextBudget,
+      transactions: state.transactions.filter((t) => t.id !== id),
+      updatedAt: Date.now(),
+    };
+
+    setState(nextState);
     if (id.startsWith('bank-') && user?.uid) {
       appendDismissedBankIds(user.uid, [id]);
     }
-    if (user?.uid && hydratedUidRef.current === user.uid) {
+    if (isJudgeMode) {
+      saveJudgeWorkspaceState(nextState);
+    } else if (user?.uid && hydratedUidRef.current === user.uid) {
       void deleteTransactionCloud(user.uid, id).catch(() => {
         showToast('Could not remove transaction from your account.');
       });
+      if (recurringDelta !== 0) {
+        if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
+        void saveWorkspaceMeta(user.uid, nextState).catch(() => {
+          showToast('Could not sync Planned monthly income to your account.');
+        });
+      }
+    }
+
+    if (recurringDelta !== 0) {
+      showToast(
+        `Transaction removed · Planned monthly income is now ${formatMoney(
+          nextBudget.monthlyIncome,
+          state.currency
+        )}.`
+      );
+    } else {
+      showToast('Transaction removed.');
     }
   }
 
@@ -1104,6 +1282,7 @@ export default function App() {
       clearJudgeCoachChats();
       resetJudgeWorkspaceState(empty);
       writeSweepHistory(judgeUser?.uid, []);
+      autoPaydayFiredRef.current = null;
       setSection('dashboard');
       setState(empty);
       showToast('Your account has been cleared. Let’s set up PAUSE again.');
@@ -1115,6 +1294,7 @@ export default function App() {
         await clearDebts(user.uid, true);
         await clearUserWorkspaceCloud(user.uid, empty, txIds, goalIds, subIds, waitIds);
         writeSweepHistory(user.uid, []);
+        autoPaydayFiredRef.current = null;
         setSection('dashboard');
         setState(empty);
         showToast('Your account has been cleared. Let’s set up PAUSE again.');
@@ -1125,6 +1305,7 @@ export default function App() {
     }
 
     writeSweepHistory(user?.uid, []);
+    autoPaydayFiredRef.current = null;
     setSection('dashboard');
     setState(empty);
     showToast('Your account has been cleared. Let’s set up PAUSE again.');
@@ -1134,6 +1315,7 @@ export default function App() {
     setJudgeToken(session.token, session.expiresAt);
     setJudgeUser(session);
     hydratedUidRef.current = session.uid;
+    autoPaydayFiredRef.current = null;
     setCloudError(null);
     setCloudLoading(false);
     setState(loadJudgeWorkspaceState());
@@ -1144,6 +1326,7 @@ export default function App() {
   async function handleSignOut() {
     if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
     hydratedUidRef.current = null;
+    autoPaydayFiredRef.current = null;
     setCloudError(null);
     setState(createEmptyState());
     if (isJudgeMode) {
@@ -1295,9 +1478,9 @@ export default function App() {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-30 h-14 sm:h-16 bg-surface/95 backdrop-blur-md border-b border-line">
-          <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="lg:hidden font-display text-lg font-bold tracking-tight text-ink shrink-0">
+          <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0 lg:shrink">
+              <span className="lg:hidden font-display text-base sm:text-lg font-bold tracking-tight text-ink shrink-0">
                 PAUSE
               </span>
               <span className="hidden lg:inline text-sm font-semibold text-ink truncate">
@@ -1308,30 +1491,31 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
               {(demoMode || (health && !health.sarvamConfigured && !health.geminiConfigured)) && (
                 <button
                   type="button"
                   onClick={() => handleChangeDemoMode(!demoMode)}
                   title="Toggle Sample Demo Preview for AI features"
-                  className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  aria-label={demoMode ? ui.header.demoPreviewOn : ui.header.demoPreview}
+                  className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-0 px-2 sm:px-3 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     demoMode
                       ? 'border-amber-brand bg-amber-soft text-amber-text'
                       : 'border-line bg-surface hover:bg-surface-muted text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden md:inline">{demoMode ? ui.header.demoPreviewOn : ui.header.demoPreview}</span>
-                  <span className="md:hidden">{demoMode ? ui.header.demoShort : ui.header.tryDemoShort}</span>
+                  <span className="hidden sm:inline md:hidden">{demoMode ? ui.header.demoShort : ui.header.tryDemoShort}</span>
                 </button>
               )}
-              <div className="relative inline-flex items-center">
-                <Globe className="w-3.5 h-3.5 text-ink-muted pointer-events-none absolute left-2.5" />
+              <div className="relative inline-flex items-center justify-center shrink-0 w-9 h-9 rounded-xl border border-line bg-surface hover:bg-surface-muted focus-within:border-emerald-brand sm:w-auto sm:h-auto sm:rounded-none sm:border-0 sm:bg-transparent sm:hover:bg-transparent">
+                <Globe className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-secondary sm:text-ink-muted pointer-events-none sm:absolute sm:left-2.5" />
                 <select
                   aria-label="Select AI & Voice language"
                   value={language}
                   onChange={(e) => handleChangeLanguage(e.target.value as AppLanguageCode)}
-                  className="min-h-[40px] pl-7 pr-2 rounded-xl border border-line bg-surface hover:bg-surface-muted text-xs font-medium text-ink max-w-[116px] sm:max-w-[152px] focus:outline-none focus:border-emerald-brand cursor-pointer"
+                  className="absolute inset-0 w-full h-full opacity-0 sm:static sm:inset-auto sm:w-auto sm:h-auto sm:opacity-100 sm:min-h-[40px] sm:pl-7 sm:pr-2 sm:rounded-xl sm:border sm:border-line sm:bg-surface sm:hover:bg-surface-muted text-xs font-medium text-ink sm:max-w-[152px] focus:outline-none focus:border-emerald-brand cursor-pointer"
                 >
                   {APP_LANGUAGES.map((lang) => (
                     <option key={lang.code} value={lang.code}>
@@ -1345,7 +1529,7 @@ export default function App() {
                 onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
                 aria-label={theme === 'dark' ? ui.header.lightMode : ui.header.darkMode}
                 title={theme === 'dark' ? ui.header.lightMode : ui.header.darkMode}
-                className="min-h-[40px] min-w-[40px] rounded-xl border border-line bg-surface hover:bg-surface-muted text-ink-secondary hover:text-ink inline-flex items-center justify-center transition-colors cursor-pointer"
+                className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl border border-line bg-surface hover:bg-surface-muted text-ink-secondary hover:text-ink inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -1354,11 +1538,10 @@ export default function App() {
                 onClick={() => setShowScanReceiptModal(true)}
                 aria-label={ui.header.scanReceipt}
                 title={ui.header.scanReceipt}
-                className="min-h-[40px] px-3 sm:px-3.5 rounded-xl border border-line bg-surface hover:border-emerald-brand text-ink text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-0 px-2 sm:px-3.5 rounded-xl border border-line bg-surface hover:border-emerald-brand text-ink text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer shrink-0"
               >
-                <ScanLine className="w-4 h-4 text-emerald-brand" />
+                <ScanLine className="w-4 h-4 text-emerald-brand shrink-0" />
                 <span className="hidden sm:inline">{ui.header.scanReceipt}</span>
-                <span className="sm:hidden">{ui.header.scanShort}</span>
               </button>
               <button
                 type="button"
@@ -1366,10 +1549,13 @@ export default function App() {
                   setSection('transactions');
                   setShowAddTxModal(true);
                 }}
-                className="min-h-[40px] px-3.5 sm:px-4 rounded-xl bg-emerald-brand hover:bg-emerald-hover text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                aria-label={ui.header.addTransaction}
+                title={ui.header.addTransaction}
+                className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-4 rounded-xl bg-emerald-brand hover:bg-emerald-hover text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer shrink-0"
               >
-                <Plus className="w-4 h-4" />
-                <span>{ui.header.addTransaction}</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{ui.header.addTransaction}</span>
+                <span className="hidden min-[380px]:inline sm:hidden">Add</span>
               </button>
             </div>
           </div>
@@ -1442,6 +1628,7 @@ export default function App() {
               currency={state.currency}
               language={language}
               onChangeBudget={handleBudgetChange}
+              onLogPaydayNow={handleLogPaydayNow}
             />
           )}
 
@@ -1606,24 +1793,24 @@ export default function App() {
                   setSection(id);
                   setMobileMoreOpen(false);
                 }}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                className={`min-h-[44px] min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                   active ? 'text-emerald-brand' : 'text-ink-muted'
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
-                <span className="text-[10px] font-medium leading-none">{ui.nav[id].short}</span>
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                <span className="text-[10px] font-medium leading-none max-w-full truncate">{ui.nav[id].short}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setMobileMoreOpen(true)}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+            className={`min-h-[44px] min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
               !mobilePrimary.includes(section) ? 'text-emerald-brand' : 'text-ink-muted'
             }`}
           >
-            <MoreHorizontal className="w-5 h-5" />
-            <span className="text-[10px] font-medium leading-none">{ui.nav.more}</span>
+            <MoreHorizontal className="w-5 h-5 shrink-0" />
+            <span className="text-[10px] font-medium leading-none max-w-full truncate">{ui.nav.more}</span>
           </button>
         </div>
       </nav>

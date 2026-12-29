@@ -265,12 +265,12 @@ export function BeforeYouBuyView({
           </section>
 
           {result && verdictStyle && (
-            <section className={`rounded-2xl border p-6 space-y-5 ${verdictStyle.bg}`}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
+            <section className={`rounded-2xl border p-4 sm:p-6 space-y-5 ${verdictStyle.bg}`}>
+              <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 sm:gap-4">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className={`inline-flex items-center gap-1.5 text-sm font-bold ${verdictStyle.text}`}>
-                      <verdictStyle.Icon className="w-4 h-4" />
+                      <verdictStyle.Icon className="w-4 h-4 shrink-0" />
                       <span>{verdictStyle.label}</span>
                     </span>
                     {providerLabel && (
@@ -280,7 +280,7 @@ export function BeforeYouBuyView({
                       </>
                     )}
                   </div>
-                  <h2 className="mt-1 font-display text-xl font-bold text-ink">
+                  <h2 className="mt-1 font-display text-lg sm:text-xl font-bold text-ink break-words">
                     {result.item} — {formatMoney(result.price, currency)}
                   </h2>
                   <p className="mt-2 text-sm text-ink leading-relaxed">
@@ -288,7 +288,7 @@ export function BeforeYouBuyView({
                   </p>
                 </div>
 
-                <div className="flex flex-col items-end gap-0.5 shrink-0">
+                <div className="flex flex-col items-start sm:items-end gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => void handleToggleNudgeAudio(spokenNudge)}
@@ -340,7 +340,7 @@ export function BeforeYouBuyView({
               {/* Decision Probability Breakdown */}
               {result.probabilities && (
                 <div className="bg-surface/90 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <p className="text-xs font-semibold text-ink">Decision probability breakdown</p>
                     <span className="text-[11px] text-ink-muted">
                       {result.model?.includes('prism') ? 'Sarvam Prism calibrated' : 'PAUSE decision model'}
@@ -363,24 +363,24 @@ export function BeforeYouBuyView({
                       title={`24h Cooler ${result.probabilities.cooler24h}%`}
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                        <span className="w-2 h-2 rounded-full bg-emerald-brand" aria-hidden="true" />
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 sm:gap-1.5 text-ink-muted">
+                        <span className="w-2 h-2 rounded-full bg-emerald-brand shrink-0" aria-hidden="true" />
                         Buy now
                       </span>
                       <p className="font-bold text-ink tabular-nums mt-0.5">{result.probabilities.buy}%</p>
                     </div>
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                        <span className="w-2 h-2 rounded-full bg-amber-brand" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 sm:gap-1.5 text-ink-muted">
+                        <span className="w-2 h-2 rounded-full bg-amber-brand shrink-0" aria-hidden="true" />
                         Pause
                       </span>
                       <p className="font-bold text-ink tabular-nums mt-0.5">{result.probabilities.pause}%</p>
                     </div>
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                        <span className="w-2 h-2 rounded-full bg-navy-900 dark:bg-slate-400" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 sm:gap-1.5 text-ink-muted">
+                        <span className="w-2 h-2 rounded-full bg-navy-900 dark:bg-slate-400 shrink-0" aria-hidden="true" />
                         24h Cooler
                       </span>
                       <p className="font-bold text-ink tabular-nums mt-0.5">{result.probabilities.cooler24h}%</p>
@@ -389,22 +389,22 @@ export function BeforeYouBuyView({
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3 bg-surface/85 rounded-xl p-4 text-center">
-                <div>
-                  <p className="text-[11px] text-ink-muted">Allowance cost</p>
-                  <p className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-3 bg-surface/85 rounded-xl p-3 sm:p-4 text-center">
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] text-ink-muted">Allowance cost</p>
+                  <p className="mt-0.5 text-xs sm:text-sm font-bold text-ink tabular-nums">
                     {result.daysOfAllowance} days
                   </p>
                 </div>
-                <div className="border-x border-line px-1">
-                  <p className="text-[11px] text-ink-muted">Personal left</p>
-                  <p className={`mt-0.5 text-sm font-bold tabular-nums ${result.remainingPersonalAfter < 0 ? 'text-crimson-brand' : 'text-ink'}`}>
+                <div className="border-x border-line px-1 min-w-0">
+                  <p className="text-[10px] sm:text-[11px] text-ink-muted">Personal left</p>
+                  <p className={`mt-0.5 text-xs sm:text-sm font-bold tabular-nums break-words ${result.remainingPersonalAfter < 0 ? 'text-crimson-brand' : 'text-ink'}`}>
                     {formatMoney(result.remainingPersonalAfter, currency)}
                   </p>
                 </div>
-                <div>
-                  <p className="text-[11px] text-ink-muted">Save timeline</p>
-                  <p className="mt-0.5 text-sm font-bold text-emerald-text tabular-nums">
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] text-ink-muted">Save timeline</p>
+                  <p className="mt-0.5 text-xs sm:text-sm font-bold text-emerald-text tabular-nums">
                     ~{result.weeksToSave} wks
                   </p>
                 </div>
@@ -534,7 +534,7 @@ export function BeforeYouBuyView({
                         {formatMoney(w.price, currency)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onSkipAndSave(w.item, w.price, w.id)}

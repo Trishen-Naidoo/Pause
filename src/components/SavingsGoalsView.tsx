@@ -113,7 +113,7 @@ export function SavingsGoalsView({
             {getUiCopy(language).pages.goals.subtitle}
           </p>
         </div>
-        <div className="text-right">
+        <div className="text-left sm:text-right">
           <p className="text-xs text-ink-muted">Total saved toward goals</p>
           <p className="font-display text-xl font-bold text-emerald-brand tabular-nums">
             {formatMoney(finances.totalGoalsSaved, currency)}
@@ -191,18 +191,18 @@ export function SavingsGoalsView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-line text-sm">
-                    <div>
-                      <p className="text-xs text-ink-muted">Remaining</p>
-                      <p className="font-semibold text-ink tabular-nums">{formatMoney(s.remaining, currency)}</p>
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-3 border-t border-line text-xs sm:text-sm">
+                    <div className="min-w-0">
+                      <p className="text-[11px] sm:text-xs text-ink-muted">Remaining</p>
+                      <p className="font-semibold text-ink tabular-nums break-words">{formatMoney(s.remaining, currency)}</p>
                     </div>
-                    <div>
-                      <p className="text-xs text-ink-muted">Need / week</p>
-                      <p className="font-semibold text-ink tabular-nums">{formatMoney(s.requiredWeekly, currency)}</p>
+                    <div className="min-w-0">
+                      <p className="text-[11px] sm:text-xs text-ink-muted">Need / week</p>
+                      <p className="font-semibold text-ink tabular-nums break-words">{formatMoney(s.requiredWeekly, currency)}</p>
                     </div>
-                    <div>
-                      <p className="text-xs text-ink-muted">Need / month</p>
-                      <p className="font-semibold text-ink tabular-nums">{formatMoney(s.requiredMonthly, currency)}</p>
+                    <div className="min-w-0">
+                      <p className="text-[11px] sm:text-xs text-ink-muted">Need / month</p>
+                      <p className="font-semibold text-ink tabular-nums break-words">{formatMoney(s.requiredMonthly, currency)}</p>
                     </div>
                   </div>
 
@@ -215,7 +215,7 @@ export function SavingsGoalsView({
                         placeholder={`Add ${currency}`}
                         value={addInputs[goal.id] ?? ''}
                         onChange={(e) => setAddInputs((prev) => ({ ...prev, [goal.id]: e.target.value }))}
-                        className="flex-1 min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-sm tabular-nums"
+                        className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-sm tabular-nums"
                       />
                       <button
                         type="button"
@@ -252,7 +252,7 @@ export function SavingsGoalsView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="goal-target" className="block text-xs font-medium text-ink-secondary mb-1">
                     Target ({currency})
@@ -286,7 +286,7 @@ export function SavingsGoalsView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="goal-date" className="block text-xs font-medium text-ink-secondary mb-1">
                     Target date
@@ -387,7 +387,7 @@ export function SavingsGoalsView({
                       <p className={`text-xs font-semibold ${b.earned ? 'text-emerald-text' : 'text-ink-secondary'}`}>
                         {b.title}
                       </p>
-                      <p className="text-[11px] text-ink-muted truncate">{b.subtitle}</p>
+                      <p className="text-[11px] text-ink-muted sm:truncate">{b.subtitle}</p>
                     </div>
                   </div>
                 ))}

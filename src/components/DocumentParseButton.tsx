@@ -112,7 +112,7 @@ export function DocumentParseButton({
           resetModal();
           setOpen(true);
         }}
-        className="min-h-[42px] px-4 rounded-xl bg-surface border border-line hover:border-emerald-brand text-sm font-medium text-ink inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+        className="min-h-[42px] px-3 sm:px-4 rounded-xl bg-surface border border-line hover:border-emerald-brand text-xs sm:text-sm font-medium text-ink inline-flex items-center gap-1.5 transition-colors sm:whitespace-nowrap cursor-pointer"
       >
         <FileText className="w-4 h-4 text-emerald-brand" />
         <span>Scan Receipt / Statement</span>
@@ -127,7 +127,7 @@ export function DocumentParseButton({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-3xl bg-surface border border-line p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl bg-surface border border-line p-4 sm:p-6 space-y-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-line pb-3.5">
@@ -194,7 +194,7 @@ export function DocumentParseButton({
 
               {parsed && (
                 <div className="rounded-2xl border border-line bg-canvas p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-text">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Extracted for review</span>

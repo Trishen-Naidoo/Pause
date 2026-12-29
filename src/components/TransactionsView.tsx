@@ -190,8 +190,9 @@ export function TransactionsView({
       }
     }
 
+    const newPrefix = txType === 'income' && incomeFrequency === 'monthly' ? 'tx-rec-' : 'tx-';
     const tx: Transaction = {
-      id: editing ? editing.id : `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      id: editing ? editing.id : `${newPrefix}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       type: txType,
       category,
       amount: Math.round(num * 100) / 100,
@@ -288,7 +289,7 @@ export function TransactionsView({
 
       {/* Filters bar */}
       <div className="rounded-2xl bg-surface border border-line p-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
           <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
@@ -314,28 +315,30 @@ export function TransactionsView({
           ))}
         </div>
 
-        <select
-          aria-label="Filter by category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-sm text-ink"
-        >
-          <option value="all">All categories</option>
-          {TRANSACTION_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
+        <div className="w-full grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:contents">
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="min-h-[40px] w-full sm:w-auto px-3 rounded-xl bg-canvas border border-line text-sm text-ink"
+          >
+            <option value="all">All categories</option>
+            {TRANSACTION_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
 
-        <select
-          aria-label="Filter by date range"
-          value={dateFilter}
-          onChange={(e) => setDateFilter(e.target.value as 'all' | 'month' | '30d')}
-          className="min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-sm text-ink"
-        >
-          <option value="all">All dates</option>
-          <option value="month">This month</option>
-          <option value="30d">Last 30 days</option>
-        </select>
+          <select
+            aria-label="Filter by date range"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as 'all' | 'month' | '30d')}
+            className="min-h-[40px] w-full sm:w-auto px-3 rounded-xl bg-canvas border border-line text-sm text-ink"
+          >
+            <option value="all">All dates</option>
+            <option value="month">This month</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+        </div>
       </div>
 
       {/* Filtered summary row */}
@@ -497,9 +500,9 @@ export function TransactionsView({
           role="dialog"
           aria-modal="true"
           aria-label={editing ? 'Edit transaction' : 'Add transaction'}
-          className="fixed inset-0 z-50 bg-navy-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-navy-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
         >
-          <div className="w-full sm:max-w-md bg-surface rounded-t-3xl sm:rounded-3xl p-6 space-y-5 shadow-2xl">
+          <div className="w-full sm:max-w-md max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto bg-surface rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold text-ink">
                 {editing ? 'Edit transaction' : 'Add transaction'}
@@ -533,7 +536,7 @@ export function TransactionsView({
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="tx-amount" className="block text-xs font-medium text-ink-secondary mb-1.5">
                     Amount ({currency})
@@ -579,7 +582,7 @@ export function TransactionsView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="tx-category" className="block text-xs font-medium text-ink-secondary mb-1.5">
                     Category
@@ -673,8 +676,8 @@ export function TransactionsView({
                         </span>
                         <p className="text-[11px] text-ink-muted mt-0.5">
                           {incomeFrequency === 'one_time'
-                            ? 'One-time income updates your accounts without changing Monthly income on the Dashboard.'
-                            : 'Monthly income adds to your fixed recurring Monthly income on the Dashboard.'}
+                            ? 'One-time income updates your accounts without changing Planned monthly income.'
+                            : 'Monthly income updates your Planned monthly income in Budget Planner and on the Dashboard.'}
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-canvas border border-line">
@@ -686,7 +689,7 @@ export function TransactionsView({
                             key={opt.id}
                             type="button"
                             onClick={() => setIncomeFrequency(opt.id)}
-                            className={`min-h-[36px] px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            className={`min-h-[36px] px-1.5 sm:px-2.5 rounded-md text-[11px] sm:text-xs font-medium leading-tight transition-colors cursor-pointer ${
                               incomeFrequency === opt.id
                                 ? 'bg-surface text-ink shadow-sm'
                                 : 'text-ink-muted hover:text-ink'
@@ -703,7 +706,7 @@ export function TransactionsView({
                         <span className="text-xs font-semibold text-ink">
                           {incomeFrequency === 'one_time' ? 'Split this income?' : 'Income breakdown'}
                         </span>
-                        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-canvas border border-line">
+                        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-canvas border border-line w-full sm:w-auto">
                           {([
                             { id: 'auto', label: incomeFrequency === 'one_time' ? 'Split (Auto)' : 'Auto' },
                             { id: 'none', label: 'No split' },
@@ -721,7 +724,7 @@ export function TransactionsView({
                                 }
                                 setFormError(null);
                               }}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                              className={`px-1.5 sm:px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                                 splitMode === opt.id
                                   ? 'bg-surface text-ink shadow-sm'
                                   : 'text-ink-muted hover:text-ink'
@@ -769,9 +772,9 @@ export function TransactionsView({
 
                     {splitMode === 'custom' && (
                       <div className="space-y-2">
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-2 items-end">
                         <div>
-                          <label htmlFor="tx-split-sav" className="block text-[11px] text-ink-muted mb-1">
+                          <label htmlFor="tx-split-sav" className="block text-[10px] sm:text-[11px] leading-tight text-ink-muted mb-1">
                             Total savings %
                           </label>
                           <input
@@ -781,11 +784,11 @@ export function TransactionsView({
                             max={100}
                             value={customSav}
                             onChange={(e) => setCustomSav(e.target.value)}
-                            className="w-full min-h-[36px] px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
+                            className="w-full min-h-[36px] px-2 sm:px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
                           />
                         </div>
                         <div>
-                          <label htmlFor="tx-split-per" className="block text-[11px] text-ink-muted mb-1">
+                          <label htmlFor="tx-split-per" className="block text-[10px] sm:text-[11px] leading-tight text-ink-muted mb-1">
                             Personal %
                           </label>
                           <input
@@ -795,11 +798,11 @@ export function TransactionsView({
                             max={100}
                             value={customPer}
                             onChange={(e) => setCustomPer(e.target.value)}
-                            className="w-full min-h-[36px] px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
+                            className="w-full min-h-[36px] px-2 sm:px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
                           />
                         </div>
                         <div>
-                          <label htmlFor="tx-split-em" className="block text-[11px] text-ink-muted mb-1">
+                          <label htmlFor="tx-split-em" className="block text-[10px] sm:text-[11px] leading-tight text-ink-muted mb-1">
                             Emergency %
                           </label>
                           <input
@@ -809,7 +812,7 @@ export function TransactionsView({
                             max={100}
                             value={customEm}
                             onChange={(e) => setCustomEm(e.target.value)}
-                            className="w-full min-h-[36px] px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
+                            className="w-full min-h-[36px] px-2 sm:px-2.5 rounded-lg bg-canvas border border-line text-xs text-ink tabular-nums"
                           />
                         </div>
                       </div>

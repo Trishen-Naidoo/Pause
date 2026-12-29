@@ -397,8 +397,8 @@ export function QuickCoachCard({
                   }`}
                 >
                   {m.role === 'assistant' && (
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <span className="text-[10px] text-ink-muted font-medium">
+                    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 mb-1">
+                      <span className="text-[10px] text-ink-muted font-medium min-w-0">
                         {attr ?? 'PAUSE Coach'}
                       </span>
                       <div className="flex flex-col items-end gap-0.5 shrink-0">
@@ -517,7 +517,7 @@ export function QuickCoachCard({
 
       {/* Input form */}
       <div className="space-y-2">
-        <form onSubmit={handleSubmit} className="flex items-start gap-2">
+        <form onSubmit={handleSubmit} className="flex items-start gap-1.5 sm:gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -532,7 +532,7 @@ export function QuickCoachCard({
             disabled={loading || transcribing || uploadingFile || recording}
             aria-label="Upload Excel or CSV transactions"
             title="Upload Excel (.xlsx, .xls) or CSV to import into Ledger"
-            className="min-h-[44px] min-w-[44px] rounded-xl border bg-canvas border-line hover:border-emerald-brand text-ink-secondary hover:text-ink inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            className="min-h-[44px] min-w-[40px] sm:min-w-[44px] rounded-xl border bg-canvas border-line hover:border-emerald-brand text-ink-secondary hover:text-ink inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             {uploadingFile ? (
               <Loader2 className="w-4 h-4 animate-spin text-emerald-brand" />
@@ -547,7 +547,7 @@ export function QuickCoachCard({
               disabled={loading || uploadingFile || (transcribing && !recording)}
               aria-label={recording ? 'Stop dictation' : 'Live dictate with Sarvam'}
               title={recording ? 'Tap to stop' : 'Live Dictate (Sarvam speech to clean text)'}
-              className={`min-h-[44px] min-w-[44px] rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`min-h-[44px] min-w-[40px] sm:min-w-[44px] rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
                 recording
                   ? 'bg-crimson-brand border-crimson-brand text-white animate-pulse'
                   : 'bg-canvas border-line hover:border-emerald-brand text-ink-secondary hover:text-ink'
@@ -561,8 +561,9 @@ export function QuickCoachCard({
                 <Mic className="w-4 h-4" />
               )}
             </button>
-            <span className="text-[10px] text-ink-muted leading-none">
-              Dictate · Sarvam
+            <span className="text-[9px] sm:text-[10px] text-ink-muted leading-none whitespace-nowrap">
+              <span className="sm:hidden">Dictate</span>
+              <span className="hidden sm:inline">Dictate · Sarvam</span>
             </span>
           </div>
           <input
@@ -577,13 +578,13 @@ export function QuickCoachCard({
                   ? 'Live Dictate listening — speak naturally...'
                   : 'Try "Log a 50 rupee lunch" or tap Mic to dictate...'
             }
-            className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-canvas border border-line text-sm text-ink placeholder:text-ink-muted focus:border-emerald-brand"
+            className="flex-1 min-w-0 min-h-[44px] px-3 sm:px-3.5 rounded-xl bg-canvas border border-line text-sm text-ink placeholder:text-ink-muted focus:border-emerald-brand"
           />
           <button
             type="submit"
             disabled={loading || transcribing || uploadingFile || recording || !input.trim()}
             aria-label="Send to AI Coach"
-            className="min-h-[44px] px-4 rounded-xl bg-emerald-brand hover:bg-emerald-hover disabled:opacity-50 text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-2.5 sm:px-4 rounded-xl bg-emerald-brand hover:bg-emerald-hover disabled:opacity-50 text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">Send</span>

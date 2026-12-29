@@ -150,6 +150,10 @@ export interface BudgetPlan {
   allowanceMode?: AllowanceMode;
   customAllowanceAmount?: number;
   sweptToSavings: number;
+  autoLogFixedIncome?: boolean;
+  paydayDay?: number; // 1–31 (clamped to month's last day for shorter months)
+  lastAutoPaydayMonth?: string; // YYYY-MM
+  paydayTargetAccount?: DebitAccount;
 }
 
 export interface SavingsGoal {

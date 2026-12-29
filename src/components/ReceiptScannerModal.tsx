@@ -218,7 +218,7 @@ export function ReceiptScannerModal({
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-surface border border-line p-6 shadow-2xl space-y-5"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-surface border border-line p-4 sm:p-6 shadow-2xl space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -313,7 +313,7 @@ export function ReceiptScannerModal({
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-ink-muted">
                 {scanning ? 'Extracting merchant & total...' : 'Preview ready'}
               </span>
@@ -371,7 +371,7 @@ export function ReceiptScannerModal({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-ink-secondary mb-1">
                   Total ({currency})
@@ -399,7 +399,7 @@ export function ReceiptScannerModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-ink-secondary mb-1">Category</label>
                 <select
@@ -436,7 +436,7 @@ export function ReceiptScannerModal({
               <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                 Debit from account
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
                     { id: 'personal', label: 'Personal', balance: accountBalances.personal },

@@ -121,7 +121,7 @@ const TOKEN_FACTORY_OPTIONS = [
   return (
     <section
       id="weekly-savings-agent"
-      className="rounded-2xl bg-surface border border-line p-6 space-y-5"
+      className="rounded-2xl bg-surface border border-line p-4 sm:p-6 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
         <div className="space-y-1">
@@ -138,13 +138,13 @@ const TOKEN_FACTORY_OPTIONS = [
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
           <select
             aria-label="Token Factory model"
             value={tfModel}
             onChange={(e) => setTfModel(e.target.value)}
             disabled={loading}
-            className="min-h-[40px] px-3 rounded-xl bg-canvas border border-line text-xs font-medium text-ink"
+            className="min-h-[40px] max-w-full flex-1 sm:flex-none px-3 rounded-xl bg-canvas border border-line text-xs font-medium text-ink"
           >
             {TOKEN_FACTORY_OPTIONS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -190,7 +190,7 @@ const TOKEN_FACTORY_OPTIONS = [
               </p>
               <p className="text-sm text-ink leading-relaxed">{result.summary}</p>
             </div>
-            <div className="text-right shrink-0">
+            <div className="text-left sm:text-right shrink-0">
               <p className="text-[11px] text-ink-muted">Potential savings</p>
               <p className="text-lg font-bold text-emerald-text tabular-nums">
                 {formatMoney(result.potentialMonthlySavings, currency)}

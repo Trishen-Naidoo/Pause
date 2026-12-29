@@ -123,6 +123,157 @@ export function getMonthKey(dateISO: string): string {
   return dateISO.slice(0, 7);
 }
 
+export function isAutoFixedIncomeTx(tx: Pick<Transaction, 'id'>): boolean {
+  return tx.id.startsWith('auto-salary-');
+}
+
+export function isPlannedSyncedMonthlyTx(tx: Pick<Transaction, 'id'>): boolean {
+  return tx.id.startsWith('tx-rec-');
+}
+
+export function getRecurringIncomeDelta(
+  prevTx: Transaction | undefined,
+  nextTx: Transaction | undefined
+): number {
+  const prevIsManualMonthly =
+    Boolean(prevTx) &&
+    prevTx!.type === 'income' &&
+    prevTx!.incomeFrequency === 'monthly' &&
+    !isAutoFixedIncomeTx(prevTx!);
+  const nextIsManualMonthly =
+    Boolean(nextTx) &&
+    nextTx!.type === 'income' &&
+    nextTx!.incomeFrequency === 'monthly' &&
+    !isAutoFixedIncomeTx(nextTx!);
+
+  const prevAmt = prevIsManualMonthly && Number.isFinite(prevTx!.amount) ? Math.max(0, prevTx!.amount) : 0;
+  const nextAmt = nextIsManualMonthly && Number.isFinite(nextTx!.amount) ? Math.max(0, nextTx!.amount) : 0;
+  return Math.round((nextAmt - prevAmt) * 100) / 100;
+}
+
+export function applyRecurringIncomeDeltaToBudget(budget: BudgetPlan, delta: number): BudgetPlan {
+  if (!Number.isFinite(delta) || delta === 0) return budget;
+  const nextMonthlyIncome = Math.max(0, Math.round((budget.monthlyIncome + delta) * 100) / 100);
+  const nextSources =
+    nextMonthlyIncome > 0
+      ? [{ id: 'inc-main', name: 'Monthly income', amount: nextMonthlyIncome, frequency: 'monthly' as const }]
+      : [];
+  return {
+    ...budget,
+    monthlyIncome: nextMonthlyIncome,
+    incomeSources: nextSources,
+  };
+}
+
+export function getEffectivePayday(paydayDay: number, year: number, monthIndex: number): number {
+  const safeDay = Math.min(31, Math.max(1, Math.round(paydayDay)));
+  const lastDayOfMonth = new Date(year, monthIndex + 1, 0).getDate();
+  return Math.min(safeDay, lastDayOfMonth);
+}
+
+export function formatOrdinalDay(day: number): string {
+  const d = Math.min(31, Math.max(1, Math.round(day)));
+  const mod100 = d % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${d}th`;
+  switch (d % 10) {
+    case 1:
+      return `${d}st`;
+    case 2:
+      return `${d}nd`;
+    case 3:
+      return `${d}rd`;
+    default:
+      return `${d}th`;
+  }
+}
+
+export function buildAutoFixedIncomeTransaction(
+  budget: BudgetPlan,
+  monthKey: string,
+  now: Date = new Date()
+): Transaction | null {
+  const amount = Number.isFinite(budget.monthlyIncome) ? Math.max(0, budget.monthlyIncome) : 0;
+  if (amount <= 0) return null;
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  if (!Number.isInteger(year) || monthIndex < 0 || monthIndex > 11) return null;
+
+  const paydayDay =
+    typeof budget.paydayDay === 'number' && Number.isFinite(budget.paydayDay)
+      ? Math.min(31, Math.max(1, Math.round(budget.paydayDay)))
+      : 1;
+  const effectiveDay = getEffectivePayday(paydayDay, year, monthIndex);
+  const date = `${monthKey}-${String(effectiveDay).padStart(2, '0')}`;
+
+  return {
+    id: `auto-salary-${monthKey}`,
+    type: 'income',
+    category: 'Salary',
+    amount,
+    description: `Fixed monthly income (${monthKey})`,
+    date,
+    paymentMethod: 'Bank transfer',
+    incomeFrequency: 'monthly',
+    ...(budget.splitMonthlyIncome
+      ? {}
+      : {
+          skipAllocation: true,
+          targetAccount: budget.paydayTargetAccount ?? 'personal',
+        }),
+    createdAt: now.getTime(),
+  };
+}
+
+export function shouldAutoLogFixedIncome(state: PauseState, now: Date = new Date()): Transaction | null {
+  const { budget, transactions } = state;
+  if (budget.autoLogFixedIncome !== true) return null;
+  if (typeof budget.paydayDay !== 'number' || !Number.isFinite(budget.paydayDay)) return null;
+  const paydayDay = Math.round(budget.paydayDay);
+  if (paydayDay < 1 || paydayDay > 31) return null;
+  if (!Number.isFinite(budget.monthlyIncome) || budget.monthlyIncome <= 0) return null;
+
+  const year = now.getFullYear();
+  const monthIndex = now.getMonth();
+  const currentMonthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+  const effectiveDay = getEffectivePayday(paydayDay, year, monthIndex);
+
+  if (now.getDate() < effectiveDay) return null;
+  if (budget.lastAutoPaydayMonth === currentMonthKey) return null;
+  if (transactions.some((tx) => tx.id === `auto-salary-${currentMonthKey}`)) return null;
+
+  return buildAutoFixedIncomeTransaction(budget, currentMonthKey, now);
+}
+
+export function getNextPaydayDateLabel(
+  paydayDay: number,
+  lastAutoPaydayMonth?: string,
+  now: Date = new Date()
+): string {
+  const safeDay = Math.min(31, Math.max(1, Math.round(paydayDay)));
+  const year = now.getFullYear();
+  const monthIndex = now.getMonth();
+  const currentMonthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+  const effectiveThisMonth = getEffectivePayday(safeDay, year, monthIndex);
+  const alreadyDoneThisMonth =
+    lastAutoPaydayMonth === currentMonthKey || now.getDate() >= effectiveThisMonth;
+
+  if (!alreadyDoneThisMonth) {
+    const target = new Date(year, monthIndex, effectiveThisMonth);
+    return target.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  const nextMonthDate = new Date(year, monthIndex + 1, 1);
+  const effectiveNext = getEffectivePayday(
+    safeDay,
+    nextMonthDate.getFullYear(),
+    nextMonthDate.getMonth()
+  );
+  const target = new Date(nextMonthDate.getFullYear(), nextMonthDate.getMonth(), effectiveNext);
+  return target.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 export function getDaysRemainingInMonth(): number {
   const now = new Date();
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -219,8 +370,17 @@ export function computeFinances(state: PauseState): ComputedFinances {
 
   const monthIncomeTxs = monthTransactions.filter((tx) => tx.type === 'income');
   const txMonthlyIncome = monthIncomeTxs.reduce((sum, tx) => sum + tx.amount, 0);
+  // Exclude auto-salary-* and tx-rec-* rows from manual recurring sum so plannedIncome is never doubled on Dashboard.
   const txRecurringMonthlyIncome = monthIncomeTxs
-    .filter((tx) => tx.incomeFrequency === 'monthly')
+    .filter(
+      (tx) =>
+        tx.incomeFrequency === 'monthly' &&
+        !isAutoFixedIncomeTx(tx) &&
+        !isPlannedSyncedMonthlyTx(tx)
+    )
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const syncedPlannedMonthlyThisMonth = monthIncomeTxs
+    .filter((tx) => tx.incomeFrequency === 'monthly' && isPlannedSyncedMonthlyTx(tx))
     .reduce((sum, tx) => sum + tx.amount, 0);
   const txOneTimeIncome = monthIncomeTxs
     .filter((tx) => tx.incomeFrequency !== 'monthly')
@@ -254,10 +414,16 @@ export function computeFinances(state: PauseState): ComputedFinances {
     .filter((tx) => tx.type === 'expense' && tx.debitAccount === 'emergency')
     .reduce((sum, tx) => sum + tx.amount, 0);
 
-  // Split fixed income with Budget Planner % only when user chose Split (not No split)
-  const plannedSplit = state.budget.splitMonthlyIncome
-    ? computeAllocationSplit(plannedIncome, state.budget)
-    : { savings: 0, essentials: 0, personal: 0, emergency: 0 };
+  // Split fixed income with Budget Planner % only when user chose Split (not No split).
+  // When auto-log on payday is active (or any auto-salary-* tx exists), fixed income is credited
+  // exclusively via those monthly payday transactions to prevent double-counting.
+  const hasAutoFixedIncome =
+    Boolean(state.budget.autoLogFixedIncome) || state.transactions.some(isAutoFixedIncomeTx);
+  const uncountedPlannedIncome = Math.max(0, plannedIncome - syncedPlannedMonthlyThisMonth);
+  const plannedSplit =
+    state.budget.splitMonthlyIncome && !hasAutoFixedIncome
+      ? computeAllocationSplit(uncountedPlannedIncome, state.budget)
+      : { savings: 0, essentials: 0, personal: 0, emergency: 0 };
   const sumTxSplits = (txs: Transaction[]): AllocationSplit =>
     txs
       .filter((tx) => tx.type === 'income')
