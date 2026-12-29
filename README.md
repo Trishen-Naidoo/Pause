@@ -7,7 +7,7 @@ PAUSE helps students and young adults build calm money habits and stop impulse p
 
 - **Live App:** https://p4uses.ai.studio/
 - **GitHub:** https://github.com/Trishen-Naidoo/Pause.git
-- **Demo Video:** _[Add final demo video URL before hackathon submission]_
+- **Demo Video:** 
 - **Team:** Aman, Nikhil, Suyash, Trishen
 
 ---
