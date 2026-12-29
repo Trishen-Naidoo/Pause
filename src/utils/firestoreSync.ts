@@ -885,6 +885,14 @@ function readJudgeCoachChats(): CoachChatThread[] {
   }
 }
 
+export function clearJudgeCoachChats(): void {
+  try {
+    localStorage.removeItem(JUDGE_CHATS_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function writeJudgeCoachChats(list: CoachChatThread[]): void {
   try {
     localStorage.setItem(JUDGE_CHATS_KEY, JSON.stringify(list.slice(0, 40)));

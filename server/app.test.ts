@@ -80,7 +80,7 @@ async function startApi(t: TestContext, options: Partial<AppOptions>) {
   const app = createApp({
     verifyToken: async (token) => {
       if (!token.startsWith('user-')) throw new Error('bad token');
-      return token;
+      return { uid: token, role: 'user' };
     },
     providers: [],
     ...options,

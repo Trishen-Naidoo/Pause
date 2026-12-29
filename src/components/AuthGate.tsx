@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { signInWithPopup } from 'firebase/auth';
 import { Eye, EyeOff, KeyRound, Loader2, Lock, PieChart, ShieldCheck, Sparkles } from 'lucide-react';
 import { auth, googleProvider } from '../firebase.ts';
+import { LegalSection } from './LegalSection.tsx';
 
 export interface JudgeSessionUser {
   uid: string;
@@ -273,6 +274,10 @@ export function AuthGate({ onJudgeSignIn }: AuthGateProps) {
               </div>
             </li>
           </ul>
+        </div>
+
+        <div className="lg:col-span-2">
+          <LegalSection />
         </div>
       </main>
     </div>

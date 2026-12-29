@@ -24,6 +24,7 @@ export type SectionId =
   | 'coach'
   | 'buy'
   | 'subscriptions'
+  | 'debt'
   | 'guide'
   | 'settings';
 

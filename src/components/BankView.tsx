@@ -20,7 +20,7 @@ import type { CurrencyCode, Transaction } from '../types.ts';
 import { formatMoney, formatShortDate, getTodayISO } from '../utils/finance.ts';
 import { postApi } from '../utils/api.ts';
 
-interface StoredBankLink {
+export interface StoredBankLink {
   institution: BankInstitution;
   currency: CurrencyCode;
   since: string;
@@ -67,7 +67,7 @@ function writeStoredLink(uid: string, link: StoredBankLink | null): void {
   }
 }
 
-function readDismissedIds(uid: string): string[] {
+export function readDismissedIds(uid: string): string[] {
   try {
     const raw = localStorage.getItem(getDismissedBankKey(uid));
     if (!raw) return [];
@@ -89,7 +89,7 @@ export function appendDismissedBankIds(uid: string, ids: string[]): string[] {
   return next;
 }
 
-function getStartOfMonthISO(): string {
+export function getStartOfMonthISO(): string {
   const today = getTodayISO();
   return `${today.slice(0, 8)}01`;
 }

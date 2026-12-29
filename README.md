@@ -116,3 +116,12 @@ npm run start   # runs production server (node dist/server.mjs)
 ## Mobile App
 
 The companion iOS/Android client lives in [mobile](mobile/README.md). See [docs/mobile-migration-plan.md](docs/mobile-migration-plan.md) for details.
+
+## Debt Deleter
+
+Plan how to clear your debts and see what each purchase could have saved you in interest. The tab is read-only: it cannot
+pay, move money, or change a transaction or balance. Connecting a bank there only shows payments. The math is in
+`shared/debt.ts` and uses no AI.
+
+**Before you release:** publish `firestore.rules` in the Firebase console, under Firestore Database > Rules. Until then,
+debts are saved only in the user's browser. They move to the account once the rules are live.

@@ -124,6 +124,19 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Debts are planning notes. No rule here lets them touch transactions or balances.
+    function isValidDebt(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'kind', 'balance', 'annualRate', 'minimumPayment', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'kind', 'balance', 'annualRate', 'minimumPayment', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.kind is string && data.kind in ['card', 'loan', 'other']
+        && isNumRange(data.balance, 0.01, 100000000)
+        && isNumRange(data.annualRate, 0, 100)
+        && isNumRange(data.minimumPayment, 0.01, 100000000)
+        && data.createdAt is timestamp;
+    }
+
     function isValidWaitingItem(data, userId) {
       return data.keys().hasAll(['ownerId', 'item', 'price', 'essential', 'verdict', 'reason', 'unlockAt', 'createdAt'])
         && data.keys().hasOnly(['ownerId', 'item', 'price', 'essential', 'verdict', 'reason', 'unlockAt', 'createdAt'])
@@ -197,6 +210,14 @@ service cloud.firestore {
         allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && isValidSubscription(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
         allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && isValidSubscription(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'monthlyCost', 'renewalDate', 'category', 'active', 'usageRating', 'notes']);
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(subId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /debts/{debtId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(debtId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(debtId) && isValidDebt(incoming(), userId) && incoming().createdAt == request.time && hasParentUser(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(debtId) && isValidDebt(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'balance', 'annualRate', 'minimumPayment']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(debtId) && existing().ownerId == request.auth.uid;
       }
 
       match /waiting/{itemId} {

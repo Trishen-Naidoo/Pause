@@ -18,8 +18,8 @@ describe('createFirebaseVerifier', () => {
     verify = createFirebaseVerifier(PROJECT, async () => pair.publicKey);
   });
 
-  function sign({ key = privateKey, issuer = ISSUER, audience = PROJECT, expires = '1h', verified = true } = {}) {
-    return new SignJWT({ email_verified: verified })
+  function sign({ key = privateKey, issuer = ISSUER, audience = PROJECT, expires = '1h', verified = true, claims = {} } = {}) {
+    return new SignJWT({ email_verified: verified, ...claims })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject('alice')
       .setIssuer(issuer)
@@ -29,8 +29,9 @@ describe('createFirebaseVerifier', () => {
       .sign(key);
   }
 
-  test('accepts a valid token and returns the user ID', async () => {
-    assert.equal(await verify(await sign()), 'alice');
+  test('accepts a valid token and returns the user ID and role', async () => {
+    assert.deepEqual(await verify(await sign()), { uid: 'alice', role: 'user' });
+    assert.deepEqual(await verify(await sign({ claims: { role: 'suspended' } })), { uid: 'alice', role: 'suspended' });
   });
 
   test('rejects tokens that are forged, expired or for another project', async () => {

@@ -22,3 +22,11 @@
 10. User `alice` creating `/users/alice/waiting/bad..id` (invalid doc ID) -> DENIED
 11. User `alice` creating `/users/alice/decisions/d1` with `action: "hacked"` or 500-char `item` -> DENIED
 12. User `alice` creating `/users/alice/decisions/d1` with spoofed `createdAt` != `request.time` -> DENIED
+
+## Server Access
+
+1. **Roles**: every private `/api` route checks the role in the verified token. Accounts without a role are `user`, and the test login is `judge`. Any other role is refused with 403, so setting the Firebase custom claim `role: "suspended"` blocks an account from the API. It does not block direct Firestore access.
+2. **Sign-in limits**: the test login allows 15 tries per address every 15 minutes. Private routes allow 60 rejected sign-ins per address every 15 minutes.
+3. **Failed sign-in log**: one `sign_in_failed` line per failure, with the reason, route, time and a scrambled address. Never log usernames, passwords or tokens.
+4. **Database queries**: PAUSE has no SQL. Use the Firestore SDK with separate path and value arguments, and never build a query from text.
+5. **Debts**: `/users/{userId}/debts` holds planning notes only. Nothing in Debt Deleter may write to transactions, balances or a bank.

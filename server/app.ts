@@ -13,7 +13,8 @@ import {
   type AiMessage,
   type AiProvider,
 } from './ai.ts';
-import { requireUser, type VerifyToken } from './auth.ts';
+import { APP_ROLES, requireUser, type VerifyToken } from './auth.ts';
+import { requireRole } from './authGuard.ts';
 import { createBankRouter, type BankProvider } from './bank.ts';
 
 const MINUTE_MS = 60_000;
@@ -119,7 +120,7 @@ export function createApp({
     });
 
   // Sign-in is checked before the body is read, so strangers cannot make the server do work.
-  app.use('/api', requireUser(verifyToken));
+  app.use('/api', requireUser(verifyToken), requireRole(...APP_ROLES));
 
   const tooFast = 'Too many requests. Please wait a minute and try again.';
   // Bank requests have their own limits, so they never use up the daily AI limit.

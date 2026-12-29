@@ -9,7 +9,9 @@ import { evaluatePurchaseMath, formatMoney } from "./shared/finance.ts";
 import { buildPurchaseReply } from "./shared/purchase.ts";
 import { computePauseDecisionBaseline, normalizeProbabilities } from "./shared/purchase.ts";
 import { APP_LANGUAGES, normalizeAppLanguage } from "./shared/languages.ts";
-import { createFirebaseVerifier, requireUser } from "./server/auth.ts";
+import { APP_ROLES, createFirebaseVerifier, requireUser } from "./server/auth.ts";
+import { limitSignInAttempts, logFailedSignIn, requireRole } from "./server/authGuard.ts";
+import { hideServerFiles } from "./server/staticGuard.ts";
 import { issueJudgeToken, verifyJudgeCredentials, verifyJudgeToken } from "./server/judgeAuth.ts";
 import { createBankProvider, createBankRouter } from "./server/bank.ts";
 import { generateWithGemini, getGeminiModel, isGeminiConfigured, extractReceiptWithGemini } from "./server/ai.ts";
@@ -938,18 +940,11 @@ async function createApp() {
     });
   });
 
-  const judgeLoginLimiter = rateLimit({
-    windowMs: 15 * 60_000,
-    max: 15,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: "Too many sign-in attempts. Please wait a few minutes and try again." },
-  });
-
-  app.post("/api/auth/test-login", judgeLoginLimiter, (req, res) => {
+  app.post("/api/auth/test-login", limitSignInAttempts(), (req, res) => {
     const username = typeof req.body?.username === "string" ? req.body.username : "";
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     if (!verifyJudgeCredentials(username, password)) {
+      logFailedSignIn(req, "wrong_test_login");
       res.status(401).json({ error: "Invalid username or password." });
       return;
     }
@@ -968,6 +963,8 @@ async function createApp() {
 
   // Every private API endpoint requires a verified Firebase ID token (or signed judge test token) and per-user rate limit
   app.use("/api", requireUser(createFirebaseVerifier(projectId), verifyJudgeToken));
+  // The role comes from the verified token and is checked for every private route, including new ones
+  app.use("/api", requireRole(...APP_ROLES));
   app.use("/api", aiRateLimiter);
   app.use("/api/bank", createBankRouter(bankProvider));
 
@@ -3294,7 +3291,7 @@ async function createApp() {
     const publicDir = fs.existsSync(path.join(distDir, "index.html"))
       ? distDir
       : path.resolve(__dirname, "dist");
-    app.use(express.static(publicDir));
+    app.use(hideServerFiles, express.static(publicDir));
     app.get("*", (_req, res) => {
       res.sendFile(path.join(publicDir, "index.html"));
     });

@@ -14,6 +14,7 @@ import { getUiCopy } from '../../shared/i18n.ts';
 import { CURRENCIES, type CurrencyCode, type FinancialSnapshotPayload, type PauseState } from '../../shared/types.ts';
 import { sanitizeModelLabel, type ServerHealth } from '../utils/api.ts';
 import { exportTransactionsCSV } from '../utils/storage.ts';
+import { LegalSection } from './LegalSection.tsx';
 import { SarvamStackModal } from './SarvamStackModal.tsx';
 import { WeeklySavingsAgentCard } from './WeeklySavingsAgentCard.tsx';
 
@@ -360,6 +361,8 @@ export function SettingsView({
           onSweepAllowance={onSweepAllowance}
         />
       )}
+
+      <LegalSection />
 
       <SarvamStackModal
         open={stackModalOpen}

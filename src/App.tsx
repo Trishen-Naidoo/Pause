@@ -18,6 +18,7 @@ import {
   Moon,
   Sun,
   Landmark,
+  CreditCard,
   ScanLine,
   BookOpen,
   Globe,
@@ -56,6 +57,7 @@ import {
 } from '../shared/finance.ts';
 import {
   addWaitingCloud,
+  clearJudgeCoachChats,
   clearUserWorkspaceCloud,
   deleteGoalCloud,
   deleteSubscriptionCloud,
@@ -75,6 +77,7 @@ import {
   saveJudgeWorkspaceState,
   setJudgeToken,
 } from './utils/judgeSession.ts';
+import { clearDebts } from './utils/debtStore.ts';
 import { AuthGate, type JudgeSessionUser } from './components/AuthGate.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { TransactionsView } from './components/TransactionsView.tsx';
@@ -83,6 +86,7 @@ import { SavingsGoalsView } from './components/SavingsGoalsView.tsx';
 import { AICoachView } from './components/AICoachView.tsx';
 import { BeforeYouBuyView } from './components/BeforeYouBuyView.tsx';
 import { SubscriptionsView } from './components/SubscriptionsView.tsx';
+import { DebtView } from './components/debt/DebtView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { BankView, appendDismissedBankIds } from './components/BankView.tsx';
 import { ReceiptScannerModal } from './components/ReceiptScannerModal.tsx';
@@ -99,6 +103,7 @@ const NAV_ITEMS: { id: SectionId; label: string; shortLabel: string; icon: typeo
   { id: 'coach', label: 'AI Financial Coach', shortLabel: 'Coach', icon: Sparkles },
   { id: 'buy', label: 'Before You Buy', shortLabel: 'Check', icon: ShieldCheck },
   { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: Repeat },
+  { id: 'debt', label: 'Debt Deleter', shortLabel: 'Debt', icon: CreditCard },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 
@@ -1095,6 +1100,8 @@ export default function App() {
     if (metaTimerRef.current) window.clearTimeout(metaTimerRef.current);
 
     if (isJudgeMode) {
+      if (judgeUser) await clearDebts(judgeUser.uid, false);
+      clearJudgeCoachChats();
       resetJudgeWorkspaceState(empty);
       writeSweepHistory(judgeUser?.uid, []);
       setSection('dashboard');
@@ -1105,6 +1112,7 @@ export default function App() {
 
     if (user?.uid && hydratedUidRef.current === user.uid) {
       try {
+        await clearDebts(user.uid, true);
         await clearUserWorkspaceCloud(user.uid, empty, txIds, goalIds, subIds, waitIds);
         writeSweepHistory(user.uid, []);
         setSection('dashboard');
@@ -1498,6 +1506,19 @@ export default function App() {
             />
           )}
 
+          {section === 'debt' && activeUid && (
+            <DebtView
+              key={activeUid}
+              userId={activeUid}
+              hasAccount={!isJudgeMode}
+              currency={state.currency}
+              transactions={state.transactions}
+              waiting={state.waiting}
+              leftThisMonth={finances.monthlyNetSavings}
+              onCheckPurchase={() => setSection('buy')}
+            />
+          )}
+
           {section === 'guide' && <HowToUseView language={language} />}
 
           {section === 'settings' && (
@@ -1631,7 +1652,7 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {(['bank', 'budget', 'goals', 'subscriptions', 'settings'] as SectionId[]).map((id) => {
+            {(['bank', 'budget', 'goals', 'subscriptions', 'debt', 'settings'] as SectionId[]).map((id) => {
               const item = NAV_ITEMS.find((n) => n.id === id)!;
               const Icon = item.icon;
               const active = section === id;
